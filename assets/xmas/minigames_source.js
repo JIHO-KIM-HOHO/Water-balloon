@@ -3,15 +3,15 @@
      {reset(), layout(B), draw(c,B,t,dt), down(x,y,e), move(x,y,e), up(x,y,e)}
    api: {setTurn(p), finish(winner|-1), sfx(name), players}
    새 미니게임은 MINIS에 항목 하나만 추가하면 로비 미니게임 목록에 자동으로 나타납니다.        */
-const MINI_PLAYERS=[{ch:0,name:'멍멍이',stone:'흑'},{ch:1,name:'토순이',stone:'백'}];
+const MINI_PLAYERS=[{ch:0,name:'멍멍이',tone:2,stone:'흑'},{ch:1,name:'토순이',tone:0,stone:'백'}];
 // Two enamel mascots at a fixed scale so their silhouettes remain legible on small intersections.
 const charmSprites=[];
-function paintCharm(c,bunny){
+function paintCharm(c,bunny,tone){
   function oval(x,y,rx,ry,colour,angle=0){
     c.fillStyle=colour; c.beginPath(); c.ellipse(x,y,rx,ry,angle,0,Math.PI*2); c.fill();
   }
   const shell=bunny?'#ab7086':'#493347', fur=bunny?'#fff5ec':'#ae7357';
-  oval(50,57,45,39,shell); oval(50,53,43,38,bunny?'#f6c9d7':'#704957');
+  oval(50,57,45,39,shell); oval(50,53,43,38,TONES[tone]?.hex||(bunny?'#f6c9d7':'#704957'));
   if(bunny){
     oval(32,22,10,21,shell,-.27); oval(66,22,10,21,shell,.23);
     oval(32,22,8,18,fur,-.27); oval(66,22,8,18,fur,.23);
@@ -29,21 +29,24 @@ function paintCharm(c,bunny){
   oval(50,61,4.2,2.8,bunny?'#ce8092':'#47303c');
   c.beginPath(); c.moveTo(50,63); c.quadraticCurveTo(47,70,44,65); c.moveTo(50,63); c.quadraticCurveTo(53,70,56,65);
   c.strokeStyle='#66404c'; c.lineWidth=1.9; c.lineCap='round'; c.stroke();
-  oval(64,79,9,4,bunny?'#da5570':'#498f86',-.35); oval(77,79,8,4,bunny?'#da5570':'#498f86',.35);
+  oval(64,79,9,4,TONES[tone]?.hex||(bunny?'#da5570':'#498f86'),-.35); oval(77,79,8,4,TONES[tone]?.hex||(bunny?'#da5570':'#498f86'),.35);
   oval(71,80,3,3,'#ffe29a');
 }
-function charm(c,x,y,r,bunny){
-  const i=Number(bunny);
+function charm(c,x,y,r,bunny,tone=-1){
+  const i=(tone+1)*2+Number(bunny);
   if(!charmSprites[i]){
     const cv=document.createElement('canvas'); cv.width=cv.height=160;
-    const ctx=cv.getContext('2d'); ctx.scale(1.6,1.6); paintCharm(ctx,bunny); charmSprites[i]=cv;
+    const ctx=cv.getContext('2d'); ctx.scale(1.6,1.6); paintCharm(ctx,bunny,tone); charmSprites[i]=cv;
   }
   c.drawImage(charmSprites[i],x-r,y-r,r*2,r*2);
 }
 function drawStone(c,x,y,r,white,glow){
   c.save();
   if(glow){c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.strokeStyle=glow;c.lineWidth=Math.max(1,r*.16);c.stroke();}
-  charm(c,x,y,r*1.06,white); c.restore();
+  const look=MINI.players[Number(white)];
+  c.fillStyle=white?'#fff9ec':'#382f3e';c.strokeStyle=white?'#79695e':'#271e28';c.lineWidth=Math.max(.6,r*.06);
+  c.beginPath();c.arc(x,y,r*.96,0,Math.PI*2);c.fill();c.stroke();
+  charm(c,x,y,r*.94,look.ch===1,look.tone); c.restore();
 }
 function paw(c,x,y,r,color){
   c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=color;
@@ -211,7 +214,7 @@ function makeAlkkagi(api){
     turn=1-turn; api.setTurn(turn); }
   return {
     reset, ply:()=>shots,
-    snapshot:()=>({stones:st.map(s=>({...s})),moving,shots,turn,over}),
+    animating:()=>moving, snapshot:()=>({stones:st.map(s=>({...s})),moving,shots,turn,over}),
     restore(s){ if(shots!==s.shots||turn!==s.turn){ sel=null; drag=null; }
       st.forEach((piece,i)=>Object.assign(piece,s.stones[i])); ({moving,shots,turn,over}=s); },
     apply(a){
@@ -288,7 +291,7 @@ const miniRoom={
     this.pending++; clearTimeout(this.deadline);
     const previous=this.sub; this.sub=null; this.active=false; this.role=null;
     this.unsubscribe?.(); this.unsubscribe=null; previous?.leave();
-    this.seq=0; this.lastInput=0; this.round=0; this.lastState=''; this.nextSend=0;
+    this.otherLook=null; this.seq=0; this.lastInput=0; this.round=0; this.lastState=''; this.lastStamp=''; this.nextSend=0;
   },
   menu(id){
     this.close(); this.game=id; $('mrTitle').textContent=MINIS[id].name+' · 초대방';
@@ -320,7 +323,7 @@ const miniRoom={
         this.deadline=setTimeout(()=>this.fail('연결 시간이 지났어요. 방 코드를 확인하고 다시 시도하세요.'),22000);
       }
       this.unsubscribe=sub.onPeers(()=>this.receive());
-      await sub.presence({hello:1}); this.receive();
+      await sub.presence({hello:1,look:localLook()}); this.receive();
     }catch(e){ if(attempt===this.pending) this.fail(e.type==='unavailable-id'?'이미 사용 중인 코드예요. 방을 다시 만들어 주세요.':'방에 연결하지 못했어요. 네트워크를 확인하고 다시 시도하세요.'); }
   },
   receive(){
@@ -329,6 +332,7 @@ const miniRoom={
     const peer=sub.peers().find(p=>!p.isMe);
     if(!peer){ if(this.active) this.fail('상대와 연결이 끊겼어요. 새 방에서 다시 만날 수 있어요.'); return; }
     const data=peer.presence;
+    if(!this.active) this.otherLook=readLook(data.look,MINI_PLAYERS[this.role==='host'?1:0]);
     if(this.role==='host'){
       if(!this.active && data.hello){ this.active=true; this.round=1; ov('mrPop',false); MINI.start(this.game); this.publish(); }
       const msg=data.input;
@@ -354,6 +358,9 @@ const miniRoom={
   },
   publish(){
     if(!this.active||this.role!=='host'||!MINI.g) return;
+    const stamp=[this.round,MINI.turn,MINI.res,MINI.g.ply()].join('/');
+    if(!MINI.g.animating?.()&&stamp===this.lastStamp) return;
+    this.lastStamp=stamp;
     const board={game:MINI.id,round:this.round,turn:MINI.turn,result:MINI.res,state:MINI.g.snapshot()};
     const key=JSON.stringify(board);
     if(key!==this.lastState){ this.lastState=key; this.sub.presence({board}); }
@@ -373,7 +380,7 @@ $('mrJoin').onclick=()=>miniRoom.connect('guest');
 $('mrCode').onkeydown=e=>{ if(e.key==='Enter'&&!$('mrJoin').disabled) miniRoom.connect('guest'); };
 addEventListener('pagehide',()=>miniRoom.close());
 
-const MINI={id:null,g:null,turn:0,res:null,B:300,cv:null,
+const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
   solo:false, botAt:0,
   open(){ const el=$('miniCards'); el.innerHTML='';
     for(const id in MINIS){ const M=MINIS[id], d=document.createElement('button'); d.className='mcard'; d.dataset.id=id;
@@ -383,22 +390,28 @@ const MINI={id:null,g:null,turn:0,res:null,B:300,cv:null,
     ov('miniPop',true); },
   start(id){ clearTimeout(this.resultTimer); this.solo=!miniRoom.active && $('mSolo').getAttribute('aria-pressed')==='true';
     $('mini').dataset.game=id;
-    $('mP1').querySelector('b').textContent=this.solo?'토순이 AI':'토순이';
+    const me=localLook(), other={...MINI_PLAYERS[1-me.ch],ch:1-me.ch,tone:(me.tone+2)%5};
+    const guest=miniRoom.active&&miniRoom.role==='guest';
+    this.players=miniRoom.active?(guest?[miniRoom.otherLook,me]:[me,miniRoom.otherLook]):[me,other];
+    this.players.forEach((look,i)=>{
+      const panel=$('mP'+i);const mine=miniRoom.active&&i===Number(guest);
+      panel.querySelector('b').textContent=look.name+(mine?' · 나':this.solo&&i===1?' AI':'');
+      panel.style.borderBottom='5px solid '+TONES[look.tone].hex;
+      panel.querySelector('canvas').style.background=TONES[look.tone].hex+'33';
+    });
     for(const id of ['mRe','mRe2']) $(id).hidden=miniRoom.active&&miniRoom.role==='guest';
-    $('mP0').querySelector('b').textContent=miniRoom.active&&miniRoom.role==='host'?'멍멍이 · 나':'멍멍이';
-    if(miniRoom.active&&miniRoom.role==='guest') $('mP1').querySelector('b').textContent='토순이 · 나';
     this.id=id; const M=MINIS[id]; this.res=null;
-    const api={ setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:w=>this.finish(w), sfx:n=>AU.play(n), players:MINI_PLAYERS };
+    const api={ setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:w=>this.finish(w), sfx:n=>AU.play(n), players:this.players };
     try{ if(!(history.state&&history.state.ov)) history.pushState({ov:1},''); }catch(e){}
     $('mP0').querySelector('i').textContent='흑 · 선공'; $('mP1').querySelector('i').textContent='백 · 후공'; this.g=M.make(api); $('mTitle').textContent=M.name; $('mRes').classList.remove('on'); show('mini'); this.layout(); this.g.reset(); this.faces(); this.syncTurn(); },
   exit(){ miniRoom.close(); clearTimeout(this.resultTimer); this.botAt=0; this.id=null; this.g=null; $('mRes').classList.remove('on'); show('lobby'); updLobby(); },
   restart(){ clearTimeout(this.resultTimer); if(!this.g) return; $('mRes').classList.remove('on'); this.res=null; this.g.reset(); this.faces(); this.syncTurn(); },
-  faces(ex){ for(let p=0;p<2;p++){ const cv=$('mF'+p); const e=ex?ex[p]:'smile'; if(ex) drawFaceCanvas(cv,MINI_PLAYERS[p].ch,e,false); else cv.getContext("2d").clearRect(0,0,cv.width,cv.height); } },
+  faces(ex){ for(let p=0;p<2;p++){ const cv=$('mF'+p); const e=ex?ex[p]:'smile'; drawFaceCanvas(cv,this.players[p].ch,e,false,this.players[p].tone); } },
   syncTurn(){ for(let p=0;p<2;p++) $('mP'+p).classList.toggle('on',this.res==null&&this.turn===p); },
   finish(w){ this.res=w; this.syncTurn(); AU.play(w<0?'draw':'win');
     this.faces(w<0?['surprise','surprise']:[w===0?'laugh':'cry',w===1?'laugh':'cry']);
-    this.resultTimer=setTimeout(()=>{ if(this.res==null) return; const r=$('mRes'); $('mResT').textContent=w<0?'무승부!':MINI_PLAYERS[w].name+' 승리!';
-      drawFaceCanvas($('mResF'),w<0?0:MINI_PLAYERS[w].ch,w<0?'surprise':'laugh',false); r.classList.add('on'); },700); },
+    this.resultTimer=setTimeout(()=>{ if(this.res==null) return; const r=$('mRes'); $('mResT').textContent=w<0?'무승부!':this.players[w].name+' 승리!';
+      drawFaceCanvas($('mResF'),w<0?0:this.players[w].ch,w<0?'surprise':'laugh',false,w<0?0:this.players[w].tone); r.classList.add('on'); },700); },
   layout(){ if(!isOn('mini')&&!this.id) return; const side=Math.max(112,Math.min(210,W*0.2)), pad=10;
     const B=Math.floor(Math.max(200,Math.min(H-pad*2-SAFE.t-SAFE.b,W-side*2-pad*4-SAFE.l-SAFE.r))); this.B=B;
     const cv=$('mcv'), d=Math.min(2,window.devicePixelRatio||1); cv.width=Math.round(B*d); cv.height=Math.round(B*d); cv.style.width=cv.style.height=B+'px';
@@ -414,7 +427,7 @@ const MINI={id:null,g:null,turn:0,res:null,B:300,cv:null,
     if(this.g.counts){
       this.g.counts().forEach((n,i)=>{const el=$('mP'+i).querySelector('i'); const s=(i?'백':'흑')+' · '+n+'알'; if(el.textContent!==s) el.textContent=s;});
     }
-    const h=miniRoom.active&&!miniRoom.canPlay()?'상대의 차례예요':this.solo&&this.turn===1&&this.res==null?'토순이의 차례예요':this.g.hint(); const hn=$('mHint'); if(hn.textContent!==h) hn.textContent=h; },
+    const h=miniRoom.active&&!miniRoom.canPlay()?'상대의 차례예요':this.solo&&this.turn===1&&this.res==null?this.players[1].name+'의 차례예요':this.g.hint(); const hn=$('mHint'); if(hn.textContent!==h) hn.textContent=h; },
   pt(e){ const r=$('mcv').getBoundingClientRect(); return [(e.clientX-r.left)*this.B/r.width,(e.clientY-r.top)*this.B/r.height]; }
 };
 { const cv=$('mcv');
@@ -424,7 +437,7 @@ const MINI={id:null,g:null,turn:0,res:null,B:300,cv:null,
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',()=>MINI.g?.cancel?.());
   for(const btn of [$('mSolo'),$('mDuo'),$('mRemote')]) btn.onclick=()=>{
     for(const el of [$('mSolo'),$('mDuo'),$('mRemote')]) el.setAttribute('aria-pressed',String(btn===el));
-    $('mModeHint').textContent=btn.id==='mSolo'?'토순이 AI와 대결해요':btn.id==='mRemote'?'게임을 골라 초대방을 열어요':'한 기기에서 번갈아 대결해요';
+    $('mModeHint').textContent=btn.id==='mSolo'?'AI와 대결해요':btn.id==='mRemote'?'게임을 골라 초대방을 열어요':'한 기기에서 번갈아 대결해요';
   };
   $('mRe').onclick=$('mRe2').onclick=()=>{ AU.play('click'); miniRoom.again(); };
   $('mBack').onclick=$('mBack2').onclick=()=>{ AU.play('click'); MINI.exit(); };
