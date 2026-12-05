@@ -355,17 +355,19 @@ html,body{background:#121c40}
 #rCode,#mrInvite{line-height:1.25;white-space:nowrap}
 #settings #bSetClose{box-sizing:border-box;align-self:center;width:112px;min-height:42px;font-size:17px;line-height:1.15;padding:7px 12px;margin:3px auto 8px}
 #fullHelp{border:3px solid #a77752;border-radius:18px;max-width:min(84vw,390px);max-height:80dvh;color:#553a30;background:#fff5e4;line-height:1.5}#fullHelp::backdrop{background:#13213899}
-#quickJoin{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font-size:clamp(13px,3.4vh,18px)}
 #mrInvite:not(:empty)::after{content:' 코드 복사';font:600 13px sans-serif;letter-spacing:0}
 #mini[data-game=omok] #mcv{box-shadow:0 0 0 2px #f4d297,0 5px 0 #542f3c,0 8px 22px #10272899}
 #omRules{color:#4c3330;max-width:min(82vw,360px);border:3px solid #ba9171;border-radius:17px;padding:18px;background:#fff4dd}
 #omRules::backdrop{background:#17233899}
 
 /* Responsive design: preserve artwork; safe-area and touch targets. */
-#lobby{background:#172b47 url(assets/xmas/bg_blur.webp) center/cover no-repeat}
-#xBg{object-fit:contain}
+#lobby{background:#233e62}
+.lobby-landscape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.lobby-scenery{inset:0;width:1672px;height:941px;overflow:visible}
+.ear-repair{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.xbulb{display:none}
+.xbtn.sel::after{animation:none;box-shadow:0 0 12px 2px rgba(255,226,120,.18)}
 .xctl::before{inset:calc(-1 * var(--hit,10px))}
-#quickJoin{min-height:44px;padding:7px 13px}
 .ov{padding: max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .panel>.pin{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 70px);min-height:0;touch-action:pan-y;overscroll-behavior:contain}
 .panel>.pin>*{flex-shrink:0}
@@ -414,11 +416,52 @@ html,body{background:#121c40}
 
 <!-- Lobby: 승인 시안(01_APPROVED_christmas_lobby) 레이어 구성 -->
 <div class="screen" id="lobby">
+  <svg class="lobby-landscape" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+ <linearGradient id="night" x2="0%" y2="100%"><stop stop-color="#142c55"/><stop offset=".62" stop-color="#365d88"/><stop offset="1" stop-color="#8299ba"/></linearGradient>
+ <linearGradient id="snowfield" x2="10%" y2="100%"><stop stop-color="#a7c6e1"/><stop offset=".52" stop-color="#d5e4f3"/><stop offset="1" stop-color="#f2f5fc"/></linearGradient>
+ <linearGradient id="hill" x2="0%" y2="100%"><stop stop-color="#6389ad"/><stop offset="1" stop-color="#a2bad4"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#fff6d8"/><stop offset="1" stop-color="#f8dc9b"/></radialGradient>
+</defs>
+<rect width="1672" height="941" fill="url(#night)"/>
+<circle cx="741" cy="145" r="43" fill="url(#moon)"/>
+<g fill="#eaf5ff" opacity=".65">
+<circle cx="82" cy="72" r="2"/><circle cx="173" cy="134" r="2"/><circle cx="270" cy="51" r="2.5"/><circle cx="391" cy="108" r="2"/><circle cx="485" cy="55" r="1.5"/><circle cx="584" cy="185" r="2.5"/><circle cx="659" cy="69" r="2"/><circle cx="867" cy="55" r="2.3"/><circle cx="1010" cy="132" r="2"/><circle cx="1126" cy="78" r="2"/><circle cx="1230" cy="169" r="1.5"/><circle cx="1390" cy="57" r="2.5"/><circle cx="1510" cy="143" r="2"/><circle cx="1592" cy="86" r="2"/>
+</g>
+<path d="M0 500 Q100 348 260 438 T520 442 Q650 315 820 449 Q960 330 1120 435 T1430 400 Q1560 340 1672 458V941H0Z" fill="url(#hill)"/>
+<path d="M0 610 Q170 520 355 590 T700 578 Q850 520 1020 575 T1400 570 Q1550 512 1672 570V941H0Z" fill="#9cb9d5"/>
+<path d="M0 692 Q175 623 365 669 T740 660 Q935 619 1130 675 T1672 641V941H0Z" fill="url(#snowfield)"/>
+<path d="M0 847 Q235 794 450 837 T870 831 T1250 844 T1672 813V941H0Z" fill="#e4edf8" opacity=".8"/>
+<path d="M0 768Q110 737 221 767M1190 763q185-31 355 0" fill="none" stroke="#b6cde3" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+</svg>
   <div class="xstage" id="xStage">
-    <img class="xl" id="xBg" alt="" draggable="false">
-    <img class="xl" id="xBoard" alt="" draggable="false">
+    <svg class="xl lobby-scenery" viewBox="0 0 1672 941" aria-hidden="true">
+<defs>
+ <linearGradient id="houseWall" x2="10%" y2="100%"><stop stop-color="#c8997b"/><stop offset="1" stop-color="#9c6966"/></linearGradient>
+ <linearGradient id="treeGreen" x2="60%" y2="100%"><stop stop-color="#43896c"/><stop offset=".55" stop-color="#276951"/><stop offset="1" stop-color="#174c42"/></linearGradient>
+ <linearGradient id="starGold" x2="40%" y2="100%"><stop stop-color="#fff1ad"/><stop offset="1" stop-color="#eeb64c"/></linearGradient>
+ <radialGradient id="redBall" cx=".3" cy=".24" r=".8"><stop stop-color="#ffc1a4"/><stop offset=".35" stop-color="#df6253"/><stop offset="1" stop-color="#a2353d"/></radialGradient>
+ <radialGradient id="goldBall" cx=".3" cy=".24" r=".8"><stop stop-color="#fff8ce"/><stop offset=".4" stop-color="#f9d37a"/><stop offset="1" stop-color="#c68a37"/></radialGradient>
+</defs>
+<g opacity=".67"><g transform="translate(35 525) scale(1.35)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(324 465) scale(0.95)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(527 484) scale(1.13)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(821 480) scale(0.9)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(1555 514) scale(1.25)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(1650 555) scale(1.5)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g></g>
+<g opacity=".87"><g transform="translate(465 414) scale(0.87)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(695 382) scale(1.15)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(1518 425) scale(0.9)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g></g>
+<g opacity=".68" fill="#4d7192"><ellipse cx="409" cy="852" rx="184" ry="20"/><ellipse cx="710" cy="850" rx="138" ry="18"/><ellipse cx="1155" cy="848" rx="320" ry="19"/></g>
+<!-- Complete Christmas tree, set apart from the characters -->
+<g transform="translate(118 330)">
+ <ellipse cx="0" cy="421" rx="105" ry="15" fill="#7c9bb8" opacity=".48"/>
+ <rect x="-15" y="356" width="30" height="66" rx="7" fill="#8a5e4c"/>
+ <path d="M0 0Q-27 67-63 98Q-45 108-38 112Q-71 159-85 185Q-65 194-53 196Q-88 244-108 279Q-88 292-68 290Q-108 341-123 367Q0 405 123 367Q108 341 68 290Q88 292 108 279Q88 244 53 196Q65 194 85 185Q71 159 38 112Q45 108 63 98Q27 67 0 0Z" fill="url(#treeGreen)" stroke="#225646" stroke-width="5" stroke-linejoin="round"/>
+ <g fill="#e8f2fc"><path d="M0 1Q-26 65-54 88Q-28 102-12 84Q0 105 17 88Q33 98 54 88Q25 65 0 1Z"/><path d="M-42 127Q-58 155-72 174Q-54 187-33 175Q-16 198 4 178Q21 194 40 176Q55 186 72 174L42 127Q0 149-42 127Z"/><path d="M-58 211Q-81 245-94 268Q-69 280-47 263Q-24 288 1 270Q26 287 49 264Q70 281 94 268L58 211Q0 235-58 211Z"/><path d="M-76 301Q-99 335-110 354Q-86 367-62 350Q-35 377-5 355Q27 378 56 352Q82 367 110 354L76 301Q0 333-76 301Z"/></g>
+ <g fill="none" stroke="#f4ca72" stroke-width="3.5" stroke-linecap="round"><path d="M-40 115Q0 148 42 118"/><path d="M-65 200Q5 245 68 204"/><path d="M-85 290Q0 342 86 293"/></g>
+ <g fill="#ffe8a1"><circle cx="-40" cy="116" r="4"/><circle cx="-15" cy="130" r="4"/><circle cx="14" cy="130" r="4"/><circle cx="41" cy="119" r="4"/><circle cx="-62" cy="202" r="4"/><circle cx="-34" cy="219" r="4"/><circle cx="0" cy="227" r="4"/><circle cx="33" cy="221" r="4"/><circle cx="65" cy="205" r="4"/><circle cx="-84" cy="292" r="4"/><circle cx="-50" cy="310" r="4"/><circle cx="-13" cy="318" r="4"/><circle cx="26" cy="319" r="4"/><circle cx="61" cy="306" r="4"/><circle cx="84" cy="294" r="4"/></g>
+ <g><circle cx="-25" cy="149" r="9" fill="url(#redBall)"/><circle cx="40" cy="167" r="10" fill="url(#goldBall)"/><circle cx="-46" cy="243" r="11" fill="url(#redBall)"/><circle cx="25" cy="256" r="11" fill="url(#goldBall)"/><circle cx="-64" cy="327" r="12" fill="url(#redBall)"/><circle cx="57" cy="343" r="11" fill="url(#goldBall)"/></g>
+ <path d="M0-41L10-15 39-14 17 4 24 32 0 17-24 32-17 4-39-14-10-15Z" fill="url(#starGold)" stroke="#d89a3f" stroke-width="3" stroke-linejoin="round"/>
+</g>
+<g transform="translate(47 759)"><rect x="0" y="0" width="63" height="57" rx="6" fill="#b34d50"/><path d="M26 0h12v57H26Z" fill="#f1d08a"/><rect x="-4" y="-4" width="71" height="13" rx="4" fill="#d65c59"/><path d="M32-4Q1-32 3-12Q5 3 32-4Q63-32 61-12Q59 3 32-4" fill="none" stroke="#f1d08a" stroke-width="7" stroke-linecap="round"/></g>
+</svg>
+    <svg class="xl" style="left:784px;top:60px;width:739px;height:790px" viewBox="0 0 1478 1580" aria-hidden="true"><defs><linearGradient id="boardFix" x2="0%" y2="100%"><stop stop-color="#a75f35"/><stop offset="1" stop-color="#6e3926"/></linearGradient></defs><path d="M1000 1360H1320Q1397 1360 1397 1415Q1397 1482 1328 1501H1248V1555Q1207 1580 1171 1555V1501H1000Z" fill="url(#boardFix)" stroke="#643825" stroke-width="9" stroke-linejoin="round"/></svg><img class="xl" id="xBoard" alt="" draggable="false">
     <div id="xBulbs"></div>
-    <div class="xchar" id="xDog" data-k="dog" role="img" aria-label="산타 강아지"><div class="xin"><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
+    <div class="xchar" id="xDog" data-k="dog" role="img" aria-label="산타 강아지"><div class="xin"><svg class="ear-repair" viewBox="0 0 888 1082" aria-hidden="true"><defs><linearGradient id="earFill" x1="0%" y1="0%" x2="85%" y2="100%"><stop stop-color="#f9d38b"/><stop offset=".6" stop-color="#eda74d"/><stop offset="1" stop-color="#c57d39"/></linearGradient></defs><path d="M113 439C98 464 91 493 108 520C124 548 151 562 178 572C198 580 219 581 244 567L259 542L238 510L196 460Z" fill="url(#earFill)" stroke="#a66b36" stroke-width="5" stroke-linejoin="round"/></svg><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
     <div class="xchar" id="xRab" data-k="rabbit" role="img" aria-label="산타 토끼"><div class="xin"><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
     <div id="xHearts"></div>
     <button class="xbtn" id="bLobby" data-a="btn_lobby" aria-label="미니게임"><img alt="" draggable="false"><svg><text>미니게임</text></svg></button>
@@ -430,7 +473,7 @@ html,body{background:#121c40}
     <button class="xtop xctl" id="bBgm" data-a="ctl_bgm" aria-label="배경음악 켜기/끄기"><img alt="" draggable="false"><i class="slash"></i></button>
     <button class="xtop xctl" id="bFull" data-a="ctl_full" aria-label="전체화면"><img alt="" draggable="false"></button>
   </div>
-<button class="btn small" id="quickJoin">방 코드로 참가</button></div>
+</div>
 
 <!-- 미니게임 선택 -->
 <div class="ov" id="miniPop">
@@ -2169,21 +2212,20 @@ function frame(now){
 }
 
 /* ============================== 크리스마스 로비 (레이어) ============================== */
-const XA_BASE='assets/xmas/', XA_META={"size":[1672,941],"dog":[83,317,444,541],"rabbit":[487,295,314,563],"dog_blink":[268,429,216,144],"rabbit_blink":[533,462,243,112],"btn_lobby":[898,248,544,172],"btn_lobby_text":[1150,288,190,94],"btn_start":[858,420,618,186],"btn_start_text":[1090,462,302,98],"btn_custom":[858,604,308,148],"btn_custom_text":[1000,648,132,64],"btn_set":[1172,604,290,148],"btn_set_text":[1312,645,103,69],"board":[784,60,739,790],"ctl_sfx":[1303,7,108,110],"ctl_bgm":[1428,8,106,109],"ctl_full":[1552,10,106,109],"badge":[50,16,449,147],"plate":[0,0,1672,941],"bulbs":[[958,170],[986,174],[1016,194],[1268,196],[1338,210],[990,218],[1290,218],[950,231],[1330,234],[900,230],[1439,256]]};
+const XA_BASE='assets/xmas/', XA_META={"size":[1672,941],"dog":[238,329,422,514],"rabbit":[575,308,298,535],"dog_blink":[414,435,205,137],"rabbit_blink":[619,467,231,106],"btn_lobby":[898,248,544,172],"btn_lobby_text":[1150,288,190,94],"btn_start":[858,420,618,186],"btn_start_text":[1090,462,302,98],"btn_custom":[858,604,308,148],"btn_custom_text":[1000,648,132,64],"btn_set":[1172,604,290,148],"btn_set_text":[1312,645,103,69],"board":[784,60,739,790],"ctl_sfx":[1303,18,100,102],"ctl_bgm":[1428,18,98,101],"ctl_full":[1552,18,98,101],"badge":[48,23,413,135],"plate":[0,0,1672,941],"bulbs":[[958,170],[986,174],[1016,194],[1268,196],[1338,210],[990,218],[1290,218],[950,231],[1330,234],[900,230],[1439,256]]};
 const XA={img:{},ready:false,load:null,fail:{}};
 function xImg(el,name,onFail){ el.src=XA_BASE+name+'.webp'; el.onerror=()=>{ XA.fail[name]=1; el.style.visibility='hidden'; if(onFail) onFail(); }; }
 function xPlace(el,box){ el.style.left=box[0]+'px'; el.style.top=box[1]+'px'; el.style.width=box[2]+'px'; el.style.height=box[3]+'px'; }
 function xInit(){
   const M=XA_META, ps=[];
   const wait=(el)=>new Promise(r=>{ if(el.complete) r(); else { el.addEventListener('load',r,{once:true}); el.addEventListener('error',r,{once:true}); } });
-  const bg=$('xBg'); xPlace(bg,M.plate); xImg(bg,'bg_plate'); ps.push(wait(bg));
   const bd=$('xBoard'); xPlace(bd,M.board); xImg(bd,'board',()=>{ $('xBulbs').style.display='none'; }); ps.push(wait(bd));
   for(const [id,k] of [['xDog','dog'],['xRab','rabbit']]){ const el=$(id), box=M[k], bb=M[k+'_blink']; xPlace(el,box);
     const [b,h,c2]=el.querySelectorAll('img'); xPlace(b,[0,0,box[2],box[3]]); xImg(b,k,()=>xCharFallback(el,k)); ps.push(wait(b));
     for(const [im,st] of [[h,'half'],[c2,'closed']]){ xPlace(im,[bb[0]-box[0],bb[1]-box[1],bb[2],bb[3]]); xImg(im,k+'_blink_'+st); }
     XA.img[k]=b;
     el.addEventListener('pointerdown',e=>{ e.preventDefault(); AU.init(); AU.play('join'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); setTimeout(()=>el.classList.remove('hop'),650);
-      const sx=k==='dog'?300:640; for(let n=0;n<4;n++) setTimeout(()=>xHeart(sx+(Math.random()-0.5)*140,430+Math.random()*60,1),n*110); xBlink(k,true); });
+      const sx=k==='dog'?450:755; for(let n=0;n<2;n++) setTimeout(()=>xHeart(sx+(Math.random()-0.5)*90,430+Math.random()*40,1),n*140); xBlink(k,true); });
   }
   document.querySelectorAll('.xbtn,.xtop').forEach(b=>{ const a=b.dataset.a, box=M[a]; xPlace(b,box); const im=b.querySelector('img'); xImg(im,a,()=>b.classList.add('fb')); ps.push(wait(im));
     const sv=b.querySelector('svg'); if(sv){ const tb=a==='btn_lobby'?[1112,294,252,84]:M[a+'_text'], w=tb[2], h=tb[3]; sv.setAttribute('viewBox',`0 0 ${w} ${h}`); sv.style.left=(tb[0]-box[0])+'px'; sv.style.top=(tb[1]-box[1])+'px'; sv.style.width=w+'px'; sv.style.height=h+'px';
@@ -2194,7 +2236,6 @@ function xInit(){
   const bl=$('xBulbs'); bl.innerHTML=''; M.bulbs.forEach((p,i)=>{ const d=document.createElement('i'); d.className='xbulb'; d.style.left=p[0]+'px'; d.style.top=p[1]+'px'; d.style.animationDelay=(-(i*0.73)%2.6)+'s'; bl.appendChild(d); });
   XA.load=Promise.all(ps).then(()=>{ XA.ready=true; });
   xBlinkLoop('dog',1800); xBlinkLoop('rabbit',3100);
-  setInterval(()=>{ if(isOn('lobby')&&!REDUCED&&!document.hidden) xHeart(470+Math.random()*60,470+Math.random()*40,0); },2600);
 }
 function xCharFallback(el,k){ const box=XA_META[k], cv=document.createElement('canvas'); cv.width=box[2]; cv.height=box[3]; el.querySelector('.xin').appendChild(cv);
   const c=cv.getContext('2d'); drawCritter(c,box[2]/2,box[3]*0.96,box[3]*0.78,{kind:k,dir:2,expr:'normal',t:0.5}); }
@@ -2222,7 +2263,7 @@ function xLayout(){
     if(anchor==='l'&&sx0<SAFE.l+pad) dx=(SAFE.l+pad-sx0)/s; if(anchor==='r'&&sx1>W-SAFE.r-pad) dx=(W-SAFE.r-pad-sx1)/s; if(sy0<SAFE.t+pad) dy=(SAFE.t+pad-sy0)/s;
     el.style.left=(box[0]+dx)+'px'; el.style.top=(box[1]+dy)+'px'; };
   sh('xBadge',M.badge,'l'); const r=M.ctl_full; let dxr=0; const sx1=tx+(r[0]+r[2])*s; if(sx1>W-SAFE.r-pad) dxr=(W-SAFE.r-pad-sx1)/s;
-  const icons=[['bSfx','ctl_sfx'],['bBgm','ctl_bgm'],['bFull','ctl_full']]; const right=Math.min(W-SAFE.r-6,tx+1660*s), size=Math.max(44,108*s), gap=5; icons.forEach(([id,k],i)=>{const el=$(id),b=M[k],cx=right-size/2-(2-i)*(size+gap);el.style.left=((cx-tx)/s-b[2]/2)+'px';el.style.top=((Math.max(SAFE.t+6,ty+7*s)+(size-b[3]*s)/2-ty)/s)+'px';el.style.setProperty('--hit',Math.max(0,(44/s-b[2])/2)+'px');});
+  const icons=[['bSfx','ctl_sfx'],['bBgm','ctl_bgm'],['bFull','ctl_full']]; const right=Math.min(W-SAFE.r-6,tx+1660*s), size=Math.max(44,100*s), gap=5; icons.forEach(([id,k],i)=>{const el=$(id),b=M[k],cx=right-size/2-(2-i)*(size+gap);el.style.left=((cx-tx)/s-b[2]/2)+'px';el.style.top=((Math.max(SAFE.t+6,ty+7*s)+(size-b[3]*s)/2-ty)/s)+'px';el.style.setProperty('--hit',Math.max(0,(44/s-b[2])/2)+'px');});
   SNOW.resize(); if(typeof MINI!=='undefined') MINI.layout();
 }
 function syncTop(){ $('bSfx').classList.toggle('off',!settings.sfxOn); $('bBgm').classList.toggle('off',!settings.bgmOn); $('bFull').classList.toggle('na',!FS.ok()&&!FS.standalone());
@@ -2230,10 +2271,10 @@ function syncTop(){ $('bSfx').classList.toggle('off',!settings.sfxOn); $('bBgm')
 /* ----- 눈 내리는 효과 ----- */
 const SNOW={cv:null,c:null,f:[],w:0,h:0,t:0,slow:0,
   resize(){ if(!this.cv){ this.cv=$('snow'); this.c=this.cv.getContext('2d'); } const d=Math.min(2,window.devicePixelRatio||1); this.cv.width=Math.round(W*d); this.cv.height=Math.round(H*d); this.d=d;
-    const n=REDUCED?0:Math.round(clamp(W*H/7000,45,120)*(this.slow>2?0.5:1)); this.f=[]; for(let i=0;i<n;i++) this.f.push(this.mk(true)); },
-  mk(any){ const z=Math.random(); return {x:Math.random()*W,y:any?Math.random()*H:-8,r:0.8+z*z*3.2,v:18+z*42,a:0.45+z*0.5,ph:Math.random()*6.28,w:0.6+Math.random()*1.2}; },
+    const n=REDUCED?0:Math.round(clamp(W*H/19000,14,42)*(this.slow>2?0.5:1)); this.f=[]; for(let i=0;i<n;i++) this.f.push(this.mk(true)); },
+  mk(any){ const z=Math.random(); return {x:Math.random()*W,y:any?Math.random()*H:-8,r:0.6+z*z*1.8,v:14+z*25,a:0.22+z*0.43,ph:Math.random()*6.28,w:0.6+Math.random()*1.2}; },
   step(dt,on){ if(!this.cv) return; const c=this.c; this.cv.style.display=on?'block':'none'; if(!on) return;
-    if(dt>0.032) this.slow++; else this.slow=Math.max(0,this.slow-0.02); if(this.slow>40&&this.f.length>40){ this.f.length=Math.floor(this.f.length/2); this.slow=0; }
+    if(dt>0.032) this.slow++; else this.slow=Math.max(0,this.slow-0.02); if(this.slow>40&&this.f.length>16){ this.f.length=Math.floor(this.f.length/2); this.slow=0; }
     this.t+=dt; c.setTransform(this.d,0,0,this.d,0,0); c.clearRect(0,0,W,H); c.fillStyle='#fff';
     for(const p of this.f){ p.y+=p.v*dt; p.x+=Math.sin(this.t*p.w+p.ph)*12*dt; if(p.y>H+8){ Object.assign(p,this.mk(false)); }
       c.globalAlpha=p.a; c.beginPath(); c.arc(p.x,p.y,p.r,0,6.283); c.fill(); }
@@ -2695,7 +2736,6 @@ const miniRoom={
   },
   canPlay(){return !this.active||MINI.turn===(this.role==='host'?0:1);}
 };
-$('quickJoin').onclick=()=>miniRoom.menu(null);
 $('copyBattle').onclick=async()=>{try{await navigator.clipboard.writeText($('rCode').textContent);toast('방 코드를 복사했어요');}catch{toast('방 코드 '+$('rCode').textContent);}};
 $('rulesBtn').onclick=()=>$('omRules').showModal();
 $('mrHost').onclick=()=>miniRoom.connect('host');
