@@ -390,6 +390,29 @@ html,body{background:#121c40}
 @media(max-height:350px){#mini .mcol{gap:4px}#mini .mp canvas{width:32px;height:32px}#mini .mp b{font-size:12px;margin-top:2px}#mini .mp i{font-size:11px}#mini .mcol .btn{min-height:40px}#mini #mHint{min-height:1.4em}#miniPop .miniArt{height:52px}#miniPop .panel>.pin{gap:6px!important}}
 @media(prefers-reduced-motion:reduce){.xheart,.xbtn.sel::after,.mp.on::after{animation:none!important}}
 
+
+/* Gentle Christmas lobby animation. All decorative layers are non-interactive. */
+#xAtmosphere,#xBulbs,#xHearts{position:absolute;inset:0;pointer-events:none}
+#xAtmosphere{overflow:hidden}
+.lobby-tree-light{animation:treeTwinkle var(--period,2.8s) ease-in-out var(--delay,0s) infinite;transform-box:fill-box;transform-origin:center}
+@keyframes treeTwinkle{0%,100%{opacity:.68;transform:scale(.92)}50%{opacity:1;transform:scale(1.42)}}
+.lobby-window-light{animation:windowWarmth 6.4s ease-in-out infinite}
+.lobby-window-light:nth-of-type(even){animation-delay:-2.9s}
+@keyframes windowWarmth{0%,100%{fill:#ffdb8d}50%{fill:#ffe9ae}}
+#xBulbs .xbulb{display:block;width:24px;height:24px;margin:-12px 0 0 -12px;mix-blend-mode:normal;background:radial-gradient(circle,rgba(255,242,174,.40) 0%,rgba(255,219,139,.16) 42%,transparent 73%);animation:boardWarmth var(--period,3.2s) ease-in-out infinite}
+@keyframes boardWarmth{0%,100%{opacity:.18;transform:scale(.9)}50%{opacity:.7;transform:scale(1.12)}}
+.xsmoke{position:absolute;width:19px;height:15px;margin:-7px 0 0 -9px;border-radius:50%;background:radial-gradient(ellipse,rgba(220,236,248,.63),rgba(220,236,248,.22) 62%,transparent 75%);animation:smokeRise 5.4s linear infinite;pointer-events:none}
+@keyframes smokeRise{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:.53}65%{opacity:.32}100%{opacity:0;transform:translate(37px,-108px) scale(2.3)}}
+.xshooting-star{position:absolute;width:128px;height:4px;border-radius:99px;background:linear-gradient(90deg,transparent,rgba(245,225,159,.4) 45%,#fff4d7 96%);transform-origin:right center;animation:starTravel 1.15s ease-out both;pointer-events:none}
+.xshooting-star::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:#fff6da}
+@keyframes starTravel{0%{opacity:0;transform:translate(0,0) rotate(24deg) scaleX(.45)}20%{opacity:.95}75%{opacity:.85}100%{opacity:0;transform:translate(260px,116px) rotate(24deg) scaleX(.85)}}
+#xDog.greet{animation:dogGreet .82s ease-in-out both}
+#xRab.greet{animation:rabbitGreet .82s ease-in-out both}
+@keyframes dogGreet{0%,100%{transform:none}38%{transform:translate(5px,-7px) rotate(2deg) scale(1.02,1.035)}70%{transform:rotate(-1deg)}}
+@keyframes rabbitGreet{0%,100%{transform:none}38%{transform:translate(-4px,-16px) rotate(-2deg) scale(1.015,1.035)}70%{transform:translateY(-3px)}}
+#lobby:not(.on) .xsmoke,#lobby:not(.on) .lobby-tree-light,#lobby:not(.on) .lobby-window-light,#lobby:not(.on) .xbulb,#lobby:not(.on) .xchar,#lobby:not(.on) .xin,html.lobby-effects-paused #lobby .xsmoke,html.lobby-effects-paused #lobby .lobby-tree-light,html.lobby-effects-paused #lobby .lobby-window-light,html.lobby-effects-paused #lobby .xbulb,html.lobby-effects-paused #lobby .xchar,html.lobby-effects-paused #lobby .xin{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#lobby .lobby-tree-light,#lobby .lobby-window-light,#lobby .xbulb,#lobby .xchar.greet{animation:none!important}#lobby .xsmoke,#lobby .xshooting-star,#lobby .xheart{display:none!important}}
+
 </style>
 </head>
 <body>
@@ -444,7 +467,7 @@ html,body{background:#121c40}
  <radialGradient id="goldBall" cx=".3" cy=".24" r=".8"><stop stop-color="#fff8ce"/><stop offset=".4" stop-color="#f9d37a"/><stop offset="1" stop-color="#c68a37"/></radialGradient>
 </defs>
 <g opacity=".67"><g transform="translate(35 525) scale(1.35)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(324 465) scale(0.95)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(527 484) scale(1.13)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(821 480) scale(0.9)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(1555 514) scale(1.25)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g><g transform="translate(1650 555) scale(1.5)" opacity="1"><path d="M-8 0H8V50H-8Z" fill="#75534b"/><path d="M0-200L-46-107H-25L-66-44H-39L-81 11Q0 36 81 11L39-44H66L25-107H46Z" fill="#366477"/><path d="M0-200L-36-130Q0-117 36-130Z M-25-106L-52-61Q0-43 52-61L25-106Q0-91-25-106Z M-38-43L-66-2Q0 20 66-2L38-43Q0-25-38-43Z" fill="#b7cde3"/></g></g>
-<g opacity=".87"><g transform="translate(465 414) scale(0.87)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(695 382) scale(1.15)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(1518 425) scale(0.9)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g></g>
+<g opacity=".87"><g transform="translate(465 414) scale(0.87)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect class="lobby-window-light" x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect class="lobby-window-light" x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(695 382) scale(1.15)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect class="lobby-window-light" x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect class="lobby-window-light" x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g><g transform="translate(1518 425) scale(0.9)"><path d="M-94 17L0-82 94 17V153H-94Z" fill="url(#houseWall)" stroke="#754d4d" stroke-width="5"/><path d="M-113 19L0-94 113 19 94 34 0-53-94 34Z" fill="#714e53"/><path d="M-117 13L0-101 117 13Q102 27 85 16L0-60-85 16Q-102 28-117 13Z" fill="#e8f0fa"/><path d="M50-49V-96H73V-24" fill="#99675c"/><path d="M46-96h31" stroke="#eff5fc" stroke-width="11" stroke-linecap="round"/><rect class="lobby-window-light" x="-61" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M-42 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><rect class="lobby-window-light" x="24" y="46" width="38" height="53" rx="7" fill="#ffdb8d" stroke="#9d6648" stroke-width="6"/><path d="M43 48v49m-18-24h36" stroke="#b4784c" stroke-width="3"/><path d="M-14 153V105Q-14 82 0 82T14 105V153" fill="#775052"/><path d="M-91 151H91" stroke="#f0f5fd" stroke-width="12" stroke-linecap="round"/><circle cy="-9" r="17" fill="#376f67"/><path d="M-12-7L0-14 12-7 0 0Z" fill="#d24d50"/></g></g>
 <g opacity=".68" fill="#4d7192"><ellipse cx="409" cy="852" rx="184" ry="20"/><ellipse cx="710" cy="850" rx="138" ry="18"/><ellipse cx="1155" cy="848" rx="320" ry="19"/></g>
 <!-- Complete Christmas tree, set apart from the characters -->
 <g transform="translate(118 330)">
@@ -453,12 +476,13 @@ html,body{background:#121c40}
  <path d="M0 0Q-27 67-63 98Q-45 108-38 112Q-71 159-85 185Q-65 194-53 196Q-88 244-108 279Q-88 292-68 290Q-108 341-123 367Q0 405 123 367Q108 341 68 290Q88 292 108 279Q88 244 53 196Q65 194 85 185Q71 159 38 112Q45 108 63 98Q27 67 0 0Z" fill="url(#treeGreen)" stroke="#225646" stroke-width="5" stroke-linejoin="round"/>
  <g fill="#e8f2fc"><path d="M0 1Q-26 65-54 88Q-28 102-12 84Q0 105 17 88Q33 98 54 88Q25 65 0 1Z"/><path d="M-42 127Q-58 155-72 174Q-54 187-33 175Q-16 198 4 178Q21 194 40 176Q55 186 72 174L42 127Q0 149-42 127Z"/><path d="M-58 211Q-81 245-94 268Q-69 280-47 263Q-24 288 1 270Q26 287 49 264Q70 281 94 268L58 211Q0 235-58 211Z"/><path d="M-76 301Q-99 335-110 354Q-86 367-62 350Q-35 377-5 355Q27 378 56 352Q82 367 110 354L76 301Q0 333-76 301Z"/></g>
  <g fill="none" stroke="#f4ca72" stroke-width="3.5" stroke-linecap="round"><path d="M-40 115Q0 148 42 118"/><path d="M-65 200Q5 245 68 204"/><path d="M-85 290Q0 342 86 293"/></g>
- <g fill="#ffe8a1"><circle cx="-40" cy="116" r="4"/><circle cx="-15" cy="130" r="4"/><circle cx="14" cy="130" r="4"/><circle cx="41" cy="119" r="4"/><circle cx="-62" cy="202" r="4"/><circle cx="-34" cy="219" r="4"/><circle cx="0" cy="227" r="4"/><circle cx="33" cy="221" r="4"/><circle cx="65" cy="205" r="4"/><circle cx="-84" cy="292" r="4"/><circle cx="-50" cy="310" r="4"/><circle cx="-13" cy="318" r="4"/><circle cx="26" cy="319" r="4"/><circle cx="61" cy="306" r="4"/><circle cx="84" cy="294" r="4"/></g>
+ <g fill="#ffe8a1"><circle class="lobby-tree-light" style="--period:2.30s;--delay:-0.00s" cx="-40" cy="116" r="4"/><circle class="lobby-tree-light" style="--period:2.67s;--delay:-1.13s" cx="-15" cy="130" r="4"/><circle class="lobby-tree-light" style="--period:3.04s;--delay:-2.26s" cx="14" cy="130" r="4"/><circle class="lobby-tree-light" style="--period:3.41s;--delay:-3.39s" cx="41" cy="119" r="4"/><circle class="lobby-tree-light" style="--period:3.78s;--delay:-0.02s" cx="-62" cy="202" r="4"/><circle class="lobby-tree-light" style="--period:2.30s;--delay:-1.15s" cx="-34" cy="219" r="4"/><circle class="lobby-tree-light" style="--period:2.67s;--delay:-2.28s" cx="0" cy="227" r="4"/><circle class="lobby-tree-light" style="--period:3.04s;--delay:-3.41s" cx="33" cy="221" r="4"/><circle class="lobby-tree-light" style="--period:3.41s;--delay:-0.04s" cx="65" cy="205" r="4"/><circle class="lobby-tree-light" style="--period:3.78s;--delay:-1.17s" cx="-84" cy="292" r="4"/><circle class="lobby-tree-light" style="--period:2.30s;--delay:-2.30s" cx="-50" cy="310" r="4"/><circle class="lobby-tree-light" style="--period:2.67s;--delay:-3.43s" cx="-13" cy="318" r="4"/><circle class="lobby-tree-light" style="--period:3.04s;--delay:-0.06s" cx="26" cy="319" r="4"/><circle class="lobby-tree-light" style="--period:3.41s;--delay:-1.19s" cx="61" cy="306" r="4"/><circle class="lobby-tree-light" style="--period:3.78s;--delay:-2.32s" cx="84" cy="294" r="4"/></g>
  <g><circle cx="-25" cy="149" r="9" fill="url(#redBall)"/><circle cx="40" cy="167" r="10" fill="url(#goldBall)"/><circle cx="-46" cy="243" r="11" fill="url(#redBall)"/><circle cx="25" cy="256" r="11" fill="url(#goldBall)"/><circle cx="-64" cy="327" r="12" fill="url(#redBall)"/><circle cx="57" cy="343" r="11" fill="url(#goldBall)"/></g>
  <path d="M0-41L10-15 39-14 17 4 24 32 0 17-24 32-17 4-39-14-10-15Z" fill="url(#starGold)" stroke="#d89a3f" stroke-width="3" stroke-linejoin="round"/>
 </g>
 <g transform="translate(47 759)"><rect x="0" y="0" width="63" height="57" rx="6" fill="#b34d50"/><path d="M26 0h12v57H26Z" fill="#f1d08a"/><rect x="-4" y="-4" width="71" height="13" rx="4" fill="#d65c59"/><path d="M32-4Q1-32 3-12Q5 3 32-4Q63-32 61-12Q59 3 32-4" fill="none" stroke="#f1d08a" stroke-width="7" stroke-linecap="round"/></g>
 </svg>
+    <div id="xAtmosphere" aria-hidden="true"></div>
     <svg class="xl" style="left:784px;top:60px;width:739px;height:790px" viewBox="0 0 1478 1580" aria-hidden="true"><defs><linearGradient id="boardFix" x2="0%" y2="100%"><stop stop-color="#a75f35"/><stop offset="1" stop-color="#6e3926"/></linearGradient></defs><path d="M1000 1360H1320Q1397 1360 1397 1415Q1397 1482 1328 1501H1248V1555Q1207 1580 1171 1555V1501H1000Z" fill="url(#boardFix)" stroke="#643825" stroke-width="9" stroke-linejoin="round"/></svg><img class="xl" id="xBoard" alt="" draggable="false">
     <div id="xBulbs"></div>
     <div class="xchar" id="xDog" data-k="dog" role="img" aria-label="산타 강아지"><div class="xin"><svg class="ear-repair" viewBox="0 0 888 1082" aria-hidden="true"><defs><linearGradient id="earFill" x1="0%" y1="0%" x2="85%" y2="100%"><stop stop-color="#f9d38b"/><stop offset=".6" stop-color="#eda74d"/><stop offset="1" stop-color="#c57d39"/></linearGradient></defs><path d="M113 439C98 464 91 493 108 520C124 548 151 562 178 572C198 580 219 581 244 567L259 542L238 510L196 460Z" fill="url(#earFill)" stroke="#a66b36" stroke-width="5" stroke-linejoin="round"/></svg><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
@@ -2206,6 +2230,7 @@ function frame(now){
     syncTut();
     render(t,dt);
     SNOW.step(dt,mode==='menu'&&(isOn('lobby')||isOn('room')||isOn('loading')));
+    xAmbient.step(dt);
     if(resultShown&&G&&isOn('result')) drawResultFace(t);
     MINI.frame(t,dt);
   }catch(err){ console.error(err); }
@@ -2224,8 +2249,7 @@ function xInit(){
     const [b,h,c2]=el.querySelectorAll('img'); xPlace(b,[0,0,box[2],box[3]]); xImg(b,k,()=>xCharFallback(el,k)); ps.push(wait(b));
     for(const [im,st] of [[h,'half'],[c2,'closed']]){ xPlace(im,[bb[0]-box[0],bb[1]-box[1],bb[2],bb[3]]); xImg(im,k+'_blink_'+st); }
     XA.img[k]=b;
-    el.addEventListener('pointerdown',e=>{ e.preventDefault(); AU.init(); AU.play('join'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); setTimeout(()=>el.classList.remove('hop'),650);
-      const sx=k==='dog'?450:755; for(let n=0;n<2;n++) setTimeout(()=>xHeart(sx+(Math.random()-0.5)*90,430+Math.random()*40,1),n*140); xBlink(k,true); });
+    el.addEventListener('pointerdown',e=>{e.preventDefault();AU.init();AU.play('join');xAmbient.greet(k,true);});
   }
   document.querySelectorAll('.xbtn,.xtop').forEach(b=>{ const a=b.dataset.a, box=M[a]; xPlace(b,box); const im=b.querySelector('img'); xImg(im,a,()=>b.classList.add('fb')); ps.push(wait(im));
     const sv=b.querySelector('svg'); if(sv){ const tb=a==='btn_lobby'?[1112,294,252,84]:M[a+'_text'], w=tb[2], h=tb[3]; sv.setAttribute('viewBox',`0 0 ${w} ${h}`); sv.style.left=(tb[0]-box[0])+'px'; sv.style.top=(tb[1]-box[1])+'px'; sv.style.width=w+'px'; sv.style.height=h+'px';
@@ -2233,10 +2257,71 @@ function xInit(){
       tx.style.filter='drop-shadow(0 '+(fs*0.06)+'px 0 rgba(74,36,16,.85))'; }
     b.addEventListener('pointerdown',()=>{ b.classList.add('pr'); });
     const up=()=>b.classList.remove('pr'); b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up); b.addEventListener('pointerleave',up); });
-  const bl=$('xBulbs'); bl.innerHTML=''; M.bulbs.forEach((p,i)=>{ const d=document.createElement('i'); d.className='xbulb'; d.style.left=p[0]+'px'; d.style.top=p[1]+'px'; d.style.animationDelay=(-(i*0.73)%2.6)+'s'; bl.appendChild(d); });
+  const bl=$('xBulbs'); bl.innerHTML=''; M.bulbs.filter((_,i)=>i%2===0).forEach((p,i)=>{const d=document.createElement('i');d.className='xbulb';d.style.left=p[0]+'px';d.style.top=p[1]+'px';d.style.setProperty('--period',(3.1+i%3*.6)+'s');d.style.animationDelay=(-i*.83)+'s';bl.appendChild(d);});
+  xAmbient.init();
   XA.load=Promise.all(ps).then(()=>{ XA.ready=true; });
   xBlinkLoop('dog',1800); xBlinkLoop('rabbit',3100);
 }
+
+/* One frame-driven clock: no background spawn timers, no input interception. */
+const xAmbient={
+  ready:false,active:false,starIn:9,pairIn:5,pending:null,star:null,
+  init(){
+    if(this.ready)return;
+    this.ready=true;
+    const layer=$('xAtmosphere');
+    if(!REDUCED){
+      for(const [x,y] of [[518,330],[766,272],[1573,339]]){
+        for(let j=0;j<3;j++){
+          const puff=document.createElement('i');
+          puff.className='xsmoke';puff.style.left=x+'px';puff.style.top=y+'px';
+          puff.style.animationDelay=(-j*1.8-(x%7)*.19)+'s';layer.appendChild(puff);
+        }
+      }
+    }
+  },
+  allowed(){return this.ready&&!REDUCED&&isOn('lobby')&&!document.hidden&&!POPS.some(isOn);},
+  react(k){
+    const el=$(k==='dog'?'xDog':'xRab');
+    clearTimeout(el._greetTimer);
+    el.classList.remove('greet','hop');
+    void el.offsetWidth;
+    el.classList.add('greet');
+    el._greetTimer=setTimeout(()=>el.classList.remove('greet'),850);
+    xBlink(k,true);
+  },
+  greet(k,manual=false){
+    if(!this.allowed())return;
+    this.react(k);
+    const other=k==='dog'?'rabbit':'dog';
+    this.pending={k:other,left:.26};
+    xHeart(586,355,manual?1:0);
+    if(manual)this.pairIn=6+Math.random()*4;
+  },
+  shoot(){
+    if(this.star)return;
+    const el=document.createElement('i');
+    el.className='xshooting-star';
+    el.style.left=(485+Math.random()*100)+'px';el.style.top=(55+Math.random()*40)+'px';
+    $('xAtmosphere').appendChild(el);this.star=el;
+    const done=()=>{el.remove();if(this.star===el)this.star=null;};
+    el.addEventListener('animationend',done,{once:true});
+    setTimeout(done,1500);
+  },
+  step(dt){
+    const on=this.allowed();
+    if(this.active!==on){
+      this.active=on;document.documentElement.classList.toggle('lobby-effects-paused',!on);
+      if(!on){this.pending=null;this.star?.remove();this.star=null;return;}
+    }
+    if(!on)return;
+    this.starIn-=dt;this.pairIn-=dt;
+    if(this.pending){this.pending.left-=dt;if(this.pending.left<=0){this.react(this.pending.k);this.pending=null;}}
+    if(this.starIn<=0){this.shoot();this.starIn=12+Math.random()*8;}
+    if(this.pairIn<=0){this.greet(Math.random()<.5?'dog':'rabbit');this.pairIn=6+Math.random()*4;}
+  }
+};
+
 function xCharFallback(el,k){ const box=XA_META[k], cv=document.createElement('canvas'); cv.width=box[2]; cv.height=box[3]; el.querySelector('.xin').appendChild(cv);
   const c=cv.getContext('2d'); drawCritter(c,box[2]/2,box[3]*0.96,box[3]*0.78,{kind:k,dir:2,expr:'normal',t:0.5}); }
 function xBlink(k,force){ if(REDUCED)return; const el=$(k==='dog'?'xDog':'xRab'); if(!el) return; const [h,c2]=el.querySelectorAll('.xk'); if(!h) return;
