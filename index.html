@@ -384,14 +384,14 @@ const AU={ctx:null,_lastBoom:0,
       // 에코 (리드용)
       this.dly=c.createDelay(1); this.dly.delayTime.value=0.27; const fb=c.createGain(); fb.gain.value=0.28; const dg=c.createGain(); dg.gain.value=0.22;
       this.dly.connect(fb); fb.connect(this.dly); this.dly.connect(dg); dg.connect(this.comp);
-      this.music=c.createGain(); this.music.connect(this.master);
+      this.duckG=c.createGain(); this.duckG.connect(this.master); this.music=c.createGain(); this.music.connect(this.duckG);
       this.bgm=c.createGain(); this.bgm.connect(this.comp); this.bgm.connect(this.rev);
       this.lead=c.createGain(); this.lead.gain.value=1; this.lead.connect(this.bgm); this.lead.connect(this.dly);
       this.sfx=c.createGain(); this.sfx.connect(this.comp); const sr=c.createGain(); sr.gain.value=0.25; this.sfx.connect(sr); sr.connect(this.rev);
       const len=c.sampleRate, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0);
       for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
       this.nbuf=buf; this.applyVol();
-      if(BGM.want) BGM.start(BGM.want,true);
+      BGM.decode().then(()=>{ if(BGM.want) BGM.start(BGM.want,true); });
     }catch(e){ this.ctx=null; }
   },
   applyVol(){ if(!this.ctx) return; const t=this.ctx.currentTime;
@@ -415,7 +415,7 @@ const AU={ctx:null,_lastBoom:0,
     f.frequency.setValueAtTime(o.f||2000,t); if(o.fto) f.frequency.exponentialRampToValueAtTime(o.fto,t+dur); f.Q.value=o.q||0.8;
     const g=c.createGain(), v=Math.max(0.0005,o.vol==null?0.3:o.vol); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
     s.connect(f); f.connect(g); g.connect(o.out||this.sfx); s.start(t,Math.random()*0.5); s.stop(t+dur+0.05); },
-  play(k){ try{ this._play(k); }catch(e){} },
+  play(k){ try{ if(k in DUCK) BGM.duck(0.18,DUCK[k]); if(this.ctx&&SMP.play(k)) return; this._play(k); }catch(e){} },
   _play(k){ if(!this.ctx) return; const c=this.ctx;
     switch(k){
       case 'click': this.tone(700,0.08,{type:'sine',vol:0.3,to:1100}); this.tone(1400,0.05,{type:'triangle',vol:0.08,delay:0.02}); break;
@@ -518,39 +518,52 @@ const SYN={timer:null,cur:null,want:null,step:0,next:0,chord:null,
       this.step++; this.next+=sp;
     } }
 };
-/* ----- 크리스마스 BGM (음원 파일, 무한 반복 + 0.8초 크로스페이드) ----- */
-const TRACKS={lobby:'bgm/snowy_pirate_lobby.mp3?v=1', battle:'bgm/jingle_balloon_battle.mp3?v=1'};
-const TRACK_LEN={lobby:1459862/44100, battle:1144216/44100}; // 원본 WAV 길이(초) = 정확한 반복 구간
+/* ----- 음원 파일 BGM / 효과음 (audio/manifest.json 으로 교체 가능, 없으면 기본 크리스마스 곡 + 합성음) ----- */
+const AUDIO={ver:'v2',
+  music:{lobby:{file:'bgm/snowy_pirate_lobby.mp3',loop:1459862/44100}, beach:{file:'bgm/jingle_balloon_battle.mp3',loop:1144216/44100}, pirate:{file:'bgm/jingle_balloon_battle.mp3',loop:1144216/44100}, village:{file:'bgm/jingle_balloon_battle.mp3',loop:1144216/44100}},
+  sfx:{} /* 예: place:{files:['audio/sfx/place1.ogg'],gain:1,pitch:0.04} */ };
 const XFADE=0.8;
-const BGM={want:null,cur:null,nodes:[],bufs:{},raw:{},offs:{},failed:false,_pf:null,_dec:null,
-  key(id){ return (!id||id==='title'||id==='lobby')?'lobby':'battle'; },
+const DUCK={win:0,lose:0,draw:3,rwin:2.6,rlose:2.6}; // 초 (0 = 다음 곡 시작까지 유지)
+function trackOf(id){ const k=(!id||id==='title'||id==='lobby')?'lobby':id; return AUDIO.music[k]||AUDIO.music.lobby; }
+function bust(f){ return f+(f.indexOf('?')<0?'?v='+AUDIO.ver:''); }
+function decodeBuf(ctx,ab){ return new Promise((res,rej)=>{ try{ const pr=ctx.decodeAudioData(ab.slice(0),res,rej); if(pr&&pr.then) pr.then(res,rej); }catch(e){ rej(e); } }); }
+function levelOf(b){ let pk=0,sum=0,n=0; const d=b.getChannelData(0); for(let i=0;i<d.length;i+=7){ const v=Math.abs(d[i]); if(v>pk) pk=v; sum+=v*v; n++; } return {pk,rms:Math.sqrt(sum/Math.max(1,n))}; }
+const BGM={want:null,cur:null,nodes:[],bufs:{},raw:{},offs:{},gains:{},failed:false,_pf:null,_dec:null,_dt:null,
   prefetch(){ if(this._pf) return this._pf;
-    if(location.protocol==='file:'){ Object.keys(TRACKS).forEach(k=>this.raw[k]=null); return (this._pf=Promise.resolve()); }
-    this._pf=Promise.all(Object.keys(TRACKS).map(k=>fetch(TRACKS[k]).then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b=>{ this.raw[k]=b; }).catch(()=>{ this.raw[k]=null; })));
+    if(location.protocol==='file:'){ return (this._pf=Promise.resolve()); }
+    const getJ=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+    const getB=f=>fetch(bust(f)).then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b=>{ this.raw[f]=b; }).catch(()=>{ this.raw[f]=null; });
+    this._pf=getJ('audio/manifest.json?v='+AUDIO.ver).then(m=>{
+      if(m){ if(m.music) for(const k in m.music){ const e=m.music[k]; AUDIO.music[k]=typeof e==='string'?{file:e,loop:null}:e; } if(m.sfx) for(const k in m.sfx) AUDIO.sfx[k]=m.sfx[k]; if(m.ver) AUDIO.ver=m.ver; }
+      const files=new Set(); for(const k in AUDIO.music) files.add(AUDIO.music[k].file); for(const k in AUDIO.sfx) (AUDIO.sfx[k].files||[]).forEach(f=>files.add(f));
+      return Promise.all([...files].map(getB)); });
     return this._pf; },
-  decode(){ if(this._dec) return this._dec;
+  decode(){ if(this._dec) return this._dec; const c=AU.ctx; if(!c) return Promise.resolve();
     this._dec=(async()=>{ await this.prefetch();
-      for(const k of Object.keys(TRACKS)){ const b=this.raw[k]; if(!b||!AU.ctx) continue;
-        try{ this.bufs[k]=await new Promise((res,rej)=>{ const pr=AU.ctx.decodeAudioData(b.slice(0),res,rej); if(pr&&pr.then) pr.then(res,rej); }); }catch(e){ this.bufs[k]=null; } }
-      if(!this.bufs.lobby&&!this.bufs.battle) this.failed=true; })();
+      for(const f of Object.keys(this.raw)){ const ab=this.raw[f]; if(!ab) continue;
+        try{ const b=await decodeBuf(c,ab); const L=levelOf(b); this.bufs[f]=b; this.gains[f]=Math.max(0.3,Math.min(3,0.2/Math.max(L.rms,0.01),0.95/Math.max(L.pk,0.01))); this.offset(f,b); }catch(e){ this.bufs[f]=null; } }
+      this.failed=!Object.keys(AUDIO.music).some(k=>this.bufs[AUDIO.music[k].file]);
+      SMP.build(); })();
     return this._dec; },
-  offset(k,b){ // 일부 브라우저가 mp3 앞에 붙이는 무음 구간을 건너뛰어 이음새 없이 반복
-    if(this.offs[k]!=null) return this.offs[k];
+  offset(f,b){ // mp3 앞의 무음 구간 건너뛰기 (ogg/wav는 0)
+    if(this.offs[f]!=null) return this.offs[f]; if(!/\.mp3/i.test(f)) return (this.offs[f]=0);
     const d=b.getChannelData(0), n=Math.min(d.length,8192); let i=0; while(i<n&&Math.abs(d[i])<0.02) i++;
-    if(i>=n) i=0; return (this.offs[k]=i/b.sampleRate); },
-  start(id,force){ this.want=id; const c=AU.ctx; if(!c) return; const k=this.key(id);
+    if(i>=n) i=0; return (this.offs[f]=i/b.sampleRate); },
+  duck(level,sec){ const c=AU.ctx; if(!c||!AU.duckG) return; clearTimeout(this._dt); AU.duckG.gain.setTargetAtTime(level,c.currentTime,0.15);
+    if(sec>0) this._dt=setTimeout(()=>this.unduck(),sec*1000); },
+  unduck(){ clearTimeout(this._dt); const c=AU.ctx; if(!c||!AU.duckG) return; AU.duckG.gain.setTargetAtTime(1,c.currentTime,0.35); },
+  start(id,force){ this.want=id; this.unduck(); const c=AU.ctx; if(!c) return; const tr=trackOf(id), f=tr.file;
     if(this.failed){ SYN.start(id,force); return; }
-    if(!this.bufs[k]){
-      if(this._dec&&this.bufs[k]===null){ SYN.start(id,force); return; }
-      this.decode().then(()=>{ if(this.want!=null&&this.key(this.want)===k&&this.cur!==k) this.start(this.want,true); }); return; }
-    if(this.cur===k&&this.nodes.some(n=>!n.dead)&&!force) return;
-    if(this.cur===k&&this.nodes.some(n=>!n.dead)) return; // 같은 곡이면 이어서 재생 (중복 방지)
+    if(!this.bufs[f]){
+      if(this._dec&&this.bufs[f]===null){ SYN.start(id,force); return; }
+      this.decode().then(()=>{ if(this.want!=null&&trackOf(this.want).file===f&&this.cur!==f) this.start(this.want,true); }); return; }
+    if(this.cur===f&&this.nodes.some(n=>!n.dead)) return; // 같은 곡이면 이어서 재생 (중복 방지)
     SYN.stop(true); this.fadeAll();
-    const b=this.bufs[k], t=c.currentTime+0.02, src=c.createBufferSource(), g=c.createGain(), off=this.offset(k,b);
-    src.buffer=b; src.loop=true; src.loopStart=off; src.loopEnd=Math.min(b.duration,off+TRACK_LEN[k]);
-    g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(1,t+XFADE);
+    const b=this.bufs[f], t=c.currentTime+0.02, src=c.createBufferSource(), g=c.createGain(), off=this.offset(f,b);
+    src.buffer=b; src.loop=true; src.loopStart=off; src.loopEnd=tr.loop?Math.min(b.duration,off+tr.loop):b.duration;
+    g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(this.gains[f]||1,t+XFADE);
     src.connect(g); g.connect(AU.music); src.start(t,off);
-    const node={src,g,k,dead:false}; this.nodes.push(node); this.cur=k; },
+    const node={src,g,k:f,dead:false}; this.nodes.push(node); this.cur=f; },
   fadeAll(){ const c=AU.ctx; if(!c) return; const t=c.currentTime;
     for(const n of this.nodes){ if(n.dead) continue; n.dead=true; const gp=n.g.gain;
       if(gp.cancelAndHoldAtTime) gp.cancelAndHoldAtTime(t); else { gp.cancelScheduledValues(t); gp.setValueAtTime(gp.value,t); }
@@ -560,6 +573,17 @@ const BGM={want:null,cur:null,nodes:[],bufs:{},raw:{},offs:{},failed:false,_pf:n
   stop(keepWant){ this.fadeAll(); this.cur=null; if(!keepWant) this.want=null; SYN.stop(true); },
   hardStop(){ for(const n of this.nodes){ try{ n.src.onended=null; n.src.stop(); n.src.disconnect(); n.g.disconnect(); }catch(e){} } this.nodes=[]; this.cur=null; SYN.stop(true); },
   get playing(){ return this.nodes.filter(n=>!n.dead).length; }
+};
+/* ----- 효과음 샘플 (여러 변형 + 미세한 피치/음량 변화) ----- */
+const SMP={map:{},last:{},stats:{},
+  build(){ this.map={}; for(const k in AUDIO.sfx){ const e=AUDIO.sfx[k], bs=(e.files||[]).map(f=>{ const b=BGM.bufs[f]; if(!b) return null; const L=levelOf(b); return {b,n:Math.min(4,0.85/Math.max(L.pk,0.01))}; }).filter(Boolean); if(bs.length) this.map[k]={bs,gain:e.gain==null?1:e.gain,pitch:e.pitch||0,vol:e.vol==null?0.06:e.vol,gap:e.gap==null?0.03:e.gap,li:-1,at:0}; } },
+  play(k){ const e=this.map[k], c=AU.ctx; if(!e||!c) return false;
+    if(c.currentTime-e.at<e.gap) return true; e.at=c.currentTime;
+    let i=(Math.random()*e.bs.length)|0; if(e.bs.length>1&&i===e.li) i=(i+1+((Math.random()*(e.bs.length-1))|0))%e.bs.length; e.li=i;
+    const v=e.bs[i], src=c.createBufferSource(), g=c.createGain();
+    src.buffer=v.b; src.playbackRate.value=1+(Math.random()*2-1)*e.pitch; g.gain.value=v.n*e.gain*(1-Math.random()*e.vol);
+    src.connect(g); g.connect(AU.sfx); src.start(); src.onended=()=>{ try{ src.disconnect(); g.disconnect(); }catch(er){} };
+    this.stats[k]=(this.stats[k]||0)+1; this.last[k]={i,rate:src.playbackRate.value}; return true; }
 };
 BGM.prefetch();
 // 화면을 내리거나 다른 앱으로 가면 소리 멈춤, 돌아오면 이어서
@@ -1165,7 +1189,7 @@ function nextRound(){ // 같은 매치의 다음 판 (연습/방장)
   G=newGame(G.mapId,chs,{pair:(match.rd-1)%2}); BOT.next=-1; resultShown=false; lastCd=99; ov('result',false); NET.lastB=0; NET.lastN=0; parts=[]; floats=[]; debris=[]; breaks=[];
   if(mode==='host') sendSnap(true);
 }
-function newMatchSame(){ newMatch(); const chs=[G.players[0].ch,G.players[1].ch]; G=newGame(G.mapId,chs,{pair:0}); parts=[]; floats=[]; debris=[]; breaks=[]; BOT.next=-1; resultShown=false; lastCd=99; ov('result',false); BGM.start(G.mapId); NET.lastB=0; NET.lastN=0; if(mode==='host') sendSnap(true); }
+function newMatchSame(){ BGM.unduck(); newMatch(); const chs=[G.players[0].ch,G.players[1].ch]; G=newGame(G.mapId,chs,{pair:0}); parts=[]; floats=[]; debris=[]; breaks=[]; BOT.next=-1; resultShown=false; lastCd=99; ov('result',false); BGM.start(G.mapId); NET.lastB=0; NET.lastN=0; if(mode==='host') sendSnap(true); }
 
 // ----- 방장 -----
 function hostStart(){
@@ -1306,7 +1330,7 @@ function showResult(){
   else if(w===-1){ word='DRAW'; cls='draw'; snd='draw'; } else if(w===myIdx){ word='WIN'; cls='win'; snd='rwin'; } else { word='LOSE'; cls='lose'; snd='rlose'; }
   big.className='big '+cls+(final?'':' sm'); [...word].forEach((ch,i)=>{ const s=document.createElement('span'); s.textContent=ch; s.style.animationDelay=(i*0.08)+'s'; big.appendChild(s); });
   $('rTop').textContent=final?'최종 결과':`ROUND ${match.rd}`+(G.time<=0&&w===-1?' · 시간 종료':'');
-  if(final) BGM.stop(true); AU.play(snd);
+  AU.play(snd);
   if(final&&cls==='win'){ for(let n=0;n<80;n++) parts.push({x:W/2+(rand()-0.5)*W*0.7,y:-20-rand()*H*0.4,vx:(rand()-0.5)*80,vy:100+rand()*160,g:120,life:3.2,max:3.2,c:['#ffd54a','#ff6fa5','#5fd0ff','#7be07b','#fff'][n%5],r:4+rand()*4,sq:1,conf:1}); }
   $('rSub').textContent=`${names[myIdx]||'나'}  ${match.w[myIdx]} : ${match.w[1-myIdx]}  ${names[1-myIdx]||'상대'}`+(final?'':'\n');
   const bt=$('rBtns'); bt.innerHTML='';
@@ -1588,7 +1612,7 @@ $('sVib').onclick=()=>{ settings.vib=!settings.vib; store.set('vib',settings.vib
   ['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock));
 })();
 // 테스트용 노출
-window.__wbp={get G(){return G}, set G(v){G=v}, get mode(){return mode}, match, newGame, step, botInput, BOT, MAPS, MAP_IDS, COLS, ROWS, DX, DY, isSolid, isBreak, snapOf, passable, movePlayer, driveMove, placeBalloon, overlaps, dangerMap, bfs, BAL, IN, get tutOn(){return tutOn}, get names(){return names}, get resultShown(){return resultShown}, get myIdx(){return myIdx}, get debris(){return debris}, get floats(){return floats}, get inputKind(){return inputKind}, drawBalloon, BGM, AU};
+window.__wbp={get G(){return G}, set G(v){G=v}, get mode(){return mode}, match, newGame, step, botInput, BOT, MAPS, MAP_IDS, COLS, ROWS, DX, DY, isSolid, isBreak, snapOf, passable, movePlayer, driveMove, placeBalloon, overlaps, dangerMap, bfs, BAL, IN, get tutOn(){return tutOn}, get names(){return names}, get resultShown(){return resultShown}, get myIdx(){return myIdx}, get debris(){return debris}, get floats(){return floats}, get inputKind(){return inputKind}, drawBalloon, BGM, AU, SMP, AUDIO};
 }
 </script>
 </body>
