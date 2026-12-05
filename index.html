@@ -116,6 +116,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 #joyBase{position:absolute;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.06) 40%,rgba(255,255,255,.2) 72%,rgba(255,255,255,.08));border:3px solid rgba(255,255,255,.45);transition:opacity .2s}
 #joyKnob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#d6f3ff 25%,#5cc2f7 70%,#2b86cf);box-shadow:0 5px 10px rgba(0,0,0,.35),inset 0 -4px 0 rgba(0,0,0,.15)}
 #joyBase.idle{opacity:.5}
+#joyBase.fixed.idle{opacity:.85}
 #joyBase .arm{display:none;position:absolute;background:rgba(255,255,255,.26);border:3px solid rgba(255,255,255,.6);border-radius:14px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
 #joyBase.dpad{background:none;border:0}
 #joyBase.dpad #joyKnob{display:none}
@@ -272,7 +273,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
       <span>🎵 배경음</span><input type="range" id="sBgm" min="0" max="100"><span id="vBgm">60</span>
       <span>🔊 효과음</span><input type="range" id="sSfx" min="0" max="100"><span id="vSfx">80</span>
       <span>📳 진동</span><div><div class="tog" id="sVib"></div></div><span></span>
-      <span>🎮 조작 방식</span><div class="seg" id="sCtrl"><button data-v="joy">조이스틱</button><button data-v="dpad">십자키</button></div><span></span>
+      <span>🎮 조작 방식</span><div class="seg" id="sCtrl"><button data-v="fix">고정 조이스틱</button><button data-v="dpad">십자키</button><button data-v="joy">자유 조이스틱</button></div><span></span>
       <span>✋ 왼손 모드</span><div><div class="tog" id="sLefty"></div></div><span></span>
       <span>🕹 버튼 크기</span><div class="seg" id="sJoy"><button data-v="85">작게</button><button data-v="100">보통</button><button data-v="120">크게</button></div><span></span>
     </div>
@@ -319,7 +320,7 @@ function rng(seed){ let a=seed>>>0||1; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let 
 const store={get(k,d){try{const v=localStorage.getItem('wbp2_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wbp2_'+k,JSON.stringify(v))}catch(e){}}};
 const settings={bgm:store.get('bgm',60),sfx:store.get('sfx',80),vib:store.get('vib',true),joy:store.get('joy',100)};
 if(![85,100,120].includes(settings.joy)) settings.joy=100;
-settings.lefty=!!store.get('lefty',false); settings.ctrl=store.get('ctrl','joy')==='dpad'?'dpad':'joy';
+settings.lefty=!!store.get('lefty',false); { const cv=store.get('ctrl','fix'); settings.ctrl=(cv==='dpad'||cv==='joy')?cv:'fix'; }
 const rec=store.get('rec',{w:0,l:0});
 
 /* ============================== 캐릭터 / 맵 ============================== */
@@ -1080,7 +1081,7 @@ function layout(){
   bb.style.left=(rx-bsz/2)+'px'; bb.style.top=(by-bsz/2)+'px';
   bn.style.left=(nx-nsz/2)+'px'; bn.style.top=(ny-nsz/2)+'px';
   const jz=$('joyZone'); if(settings.lefty){ jz.style.left='auto'; jz.style.right='0'; } else { jz.style.left='0'; jz.style.right='auto'; }
-  $('joyBase').classList.toggle('dpad',settings.ctrl==='dpad');
+  $('joyBase').classList.toggle('dpad',settings.ctrl==='dpad'); $('joyBase').classList.toggle('fixed',settings.ctrl==='fix'); resetJoy();
   resetJoy();
   // 로비 요소
   const cx=W*0.33, gy=H*0.79;
@@ -1104,7 +1105,7 @@ function setKnob(dx,dy){ $('joyKnob').style.transform=`translate(${dx}px,${dy}px
   const z=$('joyZone');
   z.addEventListener('pointerdown',e=>{ if(joy.active) return; e.preventDefault(); AU.init(); joy.active=true; joy.id=e.pointerId; try{z.setPointerCapture(e.pointerId)}catch(_){}
     const js=settings.joy/100, R=70*js;
-    if(settings.ctrl==='dpad'){ [joy.bx,joy.by]=joyHome(); }
+    if(settings.ctrl!=='joy'){ [joy.bx,joy.by]=joyHome(); }
     else { const lo=settings.lefty?W*0.55+R*0.3:R+4, hi=settings.lefty?W-R-4:W*0.45-R*0.3; joy.bx=clamp(e.clientX,lo,hi); joy.by=clamp(e.clientY,R+50,H-R-4); }
     placeJoy(); $('joyBase').classList.remove('idle'); joyMove(e); });
   const end=e=>{ if(e.pointerId!==joy.id) return; joy.active=false; joy.id=null; joy.dir=-1; syncDir(); setKnob(0,0); armSync(); $('joyBase').classList.add('idle'); resetJoy(); };
@@ -1114,9 +1115,9 @@ function setKnob(dx,dy){ $('joyKnob').style.transform=`translate(${dx}px,${dy}px
 function joyMove(e){
   const js=settings.joy/100, R=70*js; let dx=e.clientX-joy.bx, dy=e.clientY-joy.by; let m=Math.hypot(dx,dy);
   const lim=R*0.6;
-  if(settings.ctrl!=='dpad'&&m>R*0.9){ const pull=(m-R*0.9)/m; joy.bx+=dx*pull; joy.by+=dy*pull; placeJoy(); dx=e.clientX-joy.bx; dy=e.clientY-joy.by; m=Math.hypot(dx,dy); }
+  if(settings.ctrl==='joy'&&m>R*0.9){ const pull=(m-R*0.9)/m; joy.bx+=dx*pull; joy.by+=dy*pull; placeJoy(); dx=e.clientX-joy.bx; dy=e.clientY-joy.by; m=Math.hypot(dx,dy); }
   const k=m>lim?lim/m:1; setKnob(dx*k,dy*k);
-  if(m<R*(settings.ctrl==='dpad'?0.14:0.1)){ joy.dir=-1; syncDir(); armSync(); return; }
+  if(m<R*(settings.ctrl==='dpad'?0.14:settings.ctrl==='fix'?0.16:0.1)){ joy.dir=-1; syncDir(); armSync(); return; }
   const ax=Math.abs(dx), ay=Math.abs(dy);
   let d=ax>ay?(dx>0?1:3):(dy>0?2:0);
   if(joy.dir>=0&&d!==joy.dir){ const hz=joy.dir===1||joy.dir===3; if(hz&&ax>=ay*0.92&&Math.sign(dx)===(joy.dir===1?1:-1)) d=joy.dir; if(!hz&&ay>=ax*0.92&&Math.sign(dy)===(joy.dir===2?1:-1)) d=joy.dir; }
