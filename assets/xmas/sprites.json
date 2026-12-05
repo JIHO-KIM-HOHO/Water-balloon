@@ -1,0 +1,45 @@
+{
+ "walk": {
+  "cell": [
+   128,
+   128
+  ],
+  "foot": [
+   64,
+   124
+  ],
+  "rows": "dir 0=up 1=right 2=down 3=left",
+  "cols": "frame 0..3"
+ },
+ "emotes": {
+  "cell": [
+   128,
+   128
+  ],
+  "order": [
+   "smile",
+   "laugh",
+   "wink",
+   "angry",
+   "cry",
+   "dizzy"
+  ]
+ },
+ "actions": {
+  "cell": [
+   150,
+   150
+  ],
+  "foot": [
+   75,
+   146
+  ],
+  "order": [
+   "idle",
+   "hold",
+   "throw",
+   "dizzy",
+   "bubble"
+  ]
+ }
+}
