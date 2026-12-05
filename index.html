@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="물풍선 해적단">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>물풍선 해적단</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jua/index.css">
 <style>
@@ -68,6 +71,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 #lobby .prof canvas{background:linear-gradient(#e6f7ff,#a9e0ff)}
 #lobby .prof .n{color:#1a4f8f}
 #lobby .prof .r{color:#ff8a1c}
+.gear.fsb{right:calc(max(12px,env(safe-area-inset-right)) + 56px)}
 #lobby .gear{background:rgba(255,255,255,.82);border:2px solid #fff;color:#2a78c8;box-shadow:0 4px 0 rgba(40,120,210,.28)}
 #lobby .lg{color:#fff;-webkit-text-stroke:0;text-shadow:-3px 0px 0 #1c6fd4,3px 0px 0 #1c6fd4,0px -3px 0 #1c6fd4,0px 3px 0 #1c6fd4,-2px -2px 0 #1c6fd4,2px -2px 0 #1c6fd4,-2px 2px 0 #1c6fd4,2px 2px 0 #1c6fd4,0 6px 0 #1456aa,0 9px 0 #0d3f86,0 12px 18px rgba(10,60,140,.35)}
 #lobby .lg small{color:#1f6fd0;text-shadow:0 2px 0 rgba(255,255,255,.9);-webkit-text-stroke:0}
@@ -185,6 +189,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div class="screen" id="lobby">
   <div class="prof" id="prof"><canvas width="88" height="88"></canvas><div><div class="n" id="pName">꼬마해적</div><div class="r" id="pRec">0승 0패</div></div></div>
   <button class="gear" id="bSet1" aria-label="설정">⚙</button>
+  <button class="gear fsb" id="bFull" aria-label="전체화면">⛶</button>
   <div class="logo lg">물풍선 해적단<small>WATER BALLOON PIRATES</small></div>
   <button class="arrow" id="chPrev" aria-label="이전 캐릭터">◀</button>
   <button class="arrow" id="chNext" aria-label="다음 캐릭터">▶</button>
@@ -254,6 +259,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
     <div class="ptitle">메뉴</div>
     <button class="btn" id="bResume">계속하기</button>
     <button class="btn blue" id="bSet2">⚙ 설정</button>
+    <button class="btn blue" id="bFull2">⛶ 전체화면</button>
     <button class="btn gray" id="bQuit">나가기</button>
   </div>
 </div>
@@ -922,6 +928,24 @@ let W=0,H=0,DPR=1,TS=32,BX=0,BY=0,SIDE=0, floorCv=null, floorKey='';
 
 function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); }
 function isOn(id){ return $(id).classList.contains('on'); }
+/* ----- 전체화면 ----- */
+const FS={
+  el(){ return document.fullscreenElement||document.webkitFullscreenElement; },
+  ok(){ const d=document.documentElement; return !!(d.requestFullscreen||d.webkitRequestFullscreen); },
+  standalone(){ return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true; },
+  enter(){
+    if(this.el()||this.standalone()) return;
+    const d=document.documentElement;
+    try{ const r=d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen&&d.webkitRequestFullscreen();
+      if(r&&r.then) r.then(()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){} }).catch(()=>{});
+    }catch(e){}
+  },
+  exit(){ try{ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){} },
+  toggle(){
+    if(!this.ok()){ toast(this.standalone()?'이미 전체화면이에요':'아이폰은 공유 버튼 → "홈 화면에 추가" 후 아이콘으로 열면 전체화면이에요',3600); return; }
+    this.el()?this.exit():this.enter();
+  }
+};
 function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),ms||2200); }
 function ov(id,on){ $(id).classList.toggle('on',on); }
 
@@ -1434,9 +1458,9 @@ $('nick').addEventListener('keydown',e=>{ if(e.key==='Enter') $('bNickOk').click
 const pickCh=d=>{ AU.init(); AU.play('swish'); sel.ch=(sel.ch+d+CHARS.length)%CHARS.length; store.set('ch',sel.ch); lobbyHop=0.5; updLobby(); };
 $('chPrev').onclick=()=>pickCh(-1); $('chNext').onclick=()=>pickCh(1);
 cv.addEventListener('pointerdown',e=>{ if(mode==='menu'&&isOn('lobby')){ const cx=W*0.33, gy=H*0.79, s=Math.min(H*0.47,W*0.28); if(Math.abs(e.clientX-cx)<s*0.4&&e.clientY>gy-s*1.05&&e.clientY<gy+10){ AU.init(); AU.play('join'); lobbyHop=0.5; } } });
-$('bPractice').onclick=()=>{ AU.init(); AU.play('click'); buildMaps($('mapsP'),sel.mapP,m=>{sel.mapP=m;store.set('mapP2',m);}); ov('practicePop',true); };
+$('bPractice').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); buildMaps($('mapsP'),sel.mapP,m=>{sel.mapP=m;store.set('mapP2',m);}); ov('practicePop',true); };
 $('bPStart').onclick=()=>{ AU.play('click'); ov('practicePop',false); startPractice(); };
-$('bOnline').onclick=()=>{ AU.init(); AU.play('click'); ov('onlinePop',true); };
+$('bOnline').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); ov('onlinePop',true); };
 $('bCreate').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; const b=$('bCreate'); b.disabled=true;
   let made=false; for(let k=0;k<4&&!made;k++){ try{ const code=String(1000+Math.floor(Math.random()*9000)); await netJoin(code,'host'); made=true; ov('onlinePop',false); openRoom(); }catch(e){ await netLeave(); } }
   if(!made) toast('방을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해주세요'); b.disabled=false; };
@@ -1483,6 +1507,7 @@ setInterval(()=>{ if(mode==='menu'&&NET.role==='guest'&&NET.sub){ const r=guestT
 /* ----- 설정 ----- */
 function segSync(){ document.querySelectorAll('#sJoy button').forEach(b=>b.classList.toggle('on',+b.dataset.v===settings.joy)); document.querySelectorAll('#sCtrl button').forEach(b=>b.classList.toggle('on',b.dataset.v===settings.ctrl)); $('sLefty').classList.toggle('on',settings.lefty); }
 function openSettings(){ $('sBgm').value=settings.bgm; $('sSfx').value=settings.sfx; segSync(); $('vBgm').textContent=settings.bgm; $('vSfx').textContent=settings.sfx; $('sVib').classList.toggle('on',settings.vib); ov('settings',true); }
+$('bFull').onclick=$('bFull2').onclick=()=>{ AU.init(); AU.play('click'); FS.toggle(); };
 $('bSet1').onclick=()=>{ AU.init(); AU.play('click'); openSettings(); };
 $('bSet2').onclick=()=>{ AU.play('click'); openSettings(); };
 $('bSetClose').onclick=()=>{ AU.play('click'); ov('settings',false); };
