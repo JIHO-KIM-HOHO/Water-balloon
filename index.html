@@ -1624,17 +1624,22 @@ async function initNet(){
   NET.ready=true; updOnlineNote();
 }
 function myPeer(){ if(!NET.sub) return null; const me=NET.sub.peers().find(p=>p.isMe&&p.sameTab); return me?me.peer:null; }
-async function netJoin(code,role){
-  await netLeave();
+let battleAttempt=0,battleBusy=false;
+function cancelledBattle(){return Object.assign(new Error('cancelled'),{cancelled:true});}
+function battleCheck(attempt){if(attempt!==battleAttempt)throw cancelledBattle();}
+function battleLock(value){battleBusy=value;$('bCreate').disabled=value;$('bJoin').disabled=value;}
+async function netJoin(code,role,attempt){
+  await netLeave(); battleCheck(attempt);
   const sub=await NET.lobby.join('wbp-'+code,role);
+  if(attempt!==battleAttempt){await sub.leave();throw cancelledBattle();}
   NET.sub=sub; NET.role=role; NET.code=code; NET.opp=null; NET.lastSnap=null;
   NET.unsubs.push(sub.onPeers(()=>refreshRoom()));
-  await sub.presence({role,ch:sel.ch,nm:nick(),tone:sel.tone,m:role==='host'?sel.mapO:null,s:null,in:null});
+  await sub.presence({role,ch:sel.ch,nm:nick(),tone:sel.tone,m:role==='host'?sel.mapO:null,s:null,in:null}); battleCheck(attempt);
 }
 async function netLeave(){
   NET.unsubs.forEach(u=>{try{u()}catch(e){}}); NET.unsubs=[];
-  if(NET.sub){ try{ await NET.sub.leave(); }catch(e){} }
-  NET.sub=null; NET.role=null; NET.opp=null;
+  const previous=NET.sub; NET.sub=null; NET.role=null; NET.opp=null;
+  if(previous){ try{ await previous.leave(); }catch(e){} }
 }
 function pres(patch){ if(NET.sub) NET.sub.presence(patch).catch(()=>{}); }
 function peersOf(role){ if(!NET.sub) return []; return NET.sub.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.role===role); }
@@ -1681,7 +1686,7 @@ function fullHelp(){
   const d=$('fullHelp'); if(!d.open)d.showModal();
 }
 function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),ms||2200); }
-function ov(id,on){ if(id==='mrPop'&&!on&&!miniRoom.active) miniRoom.close(); $(id).classList.toggle('on',on); if(on){ const pn=$(id).querySelector('.pin'); if(pn) pn.scrollTop=0; } if(on&&mode==='menu'&&typeof POPS!=='undefined'&&POPS.includes(id)&&!(history.state&&history.state.ov)){ try{ history.pushState({ov:1},''); }catch(e){} } }
+function ov(id,on){ if(id==='onlinePop'&&!on&&battleBusy){battleAttempt++;netLeave();} if(id==='mrPop'&&!on&&!miniRoom.active) miniRoom.close(); $(id).classList.toggle('on',on); if(on){ const pn=$(id).querySelector('.pin'); if(pn) pn.scrollTop=0; } if(on&&mode==='menu'&&typeof POPS!=='undefined'&&POPS.includes(id)&&!(history.state&&history.state.ov)){ try{ history.pushState({ov:1},''); }catch(e){} } }
 
 function portrait(cvs,ci,dir,expr){ const c=cvs.getContext('2d'), w=cvs.width,h=cvs.height; c.clearRect(0,0,w,h);
   const g=c.createLinearGradient(0,0,0,h); g.addColorStop(0,'#2a3d86'); g.addColorStop(1,'#9fb8ea'); c.fillStyle=g; c.fillRect(0,0,w,h);
@@ -2790,20 +2795,20 @@ $('bBgm').onclick=()=>{ AU.init(); settings.bgmOn=!settings.bgmOn; store.set('bg
 $('bPractice').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); ov('startPop',false); buildMaps($('mapsP'),sel.mapP,m=>{sel.mapP=m;store.set('mapP2',m);}); ov('practicePop',true); };
 $('bPStart').onclick=()=>{ AU.play('click'); ov('practicePop',false); startPractice(); };
 $('bOnline').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); ov('startPop',false); ov('onlinePop',true); };
-$('bCreate').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; const b=$('bCreate'); b.disabled=true;
-  let made=false; for(let k=0;k<4&&!made;k++){ try{ const code=String(1000+Math.floor(Math.random()*4000)); await netJoin(code,'host'); made=true; ov('onlinePop',false); openRoom(); }catch(e){ await netLeave(); } }
-  if(!made) toast('방을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해주세요'); b.disabled=false; };
+$('bCreate').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; if(battleBusy)return; const attempt=++battleAttempt;battleLock(true);
+  let made=false; try{for(let k=0;k<4&&!made;k++){try{battleCheck(attempt);const code=String(1000+Math.floor(Math.random()*4000));await netJoin(code,'host',attempt);made=true;}catch(e){await netLeave();if(e.cancelled||attempt!==battleAttempt)break;}}}finally{battleLock(false);}
+  if(attempt!==battleAttempt)return;if(made){ov('onlinePop',false);openRoom();}else toast('방을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해주세요'); };
 $('joinCode').addEventListener('input',e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,4); });
 $('bJoin').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; const code=$('joinCode').value.trim(); if(!/^\d{4}$/.test(code)){ toast('방 코드 4자리를 입력해 주세요'); return; }
-  const b=$('bJoin'); b.disabled=true; b.textContent='찾는 중…';
-  try{ await netJoin(code,'guest'); let found=false; const p2p=NET.sub&&NET.sub.kind==='p2p';
-    for(let k=0;k<(p2p?80:30);k++){ await new Promise(r=>setTimeout(r,150)); if(NET.sub&&(NET.sub.full||NET.sub.noHost)) break; if(peersOf('host').length){ found=true; break; } }
+  if(battleBusy)return;const attempt=++battleAttempt;const b=$('bJoin');battleLock(true);b.textContent='찾는 중…';
+  try{ await netJoin(code,'guest',attempt); let found=false; const p2p=NET.sub&&NET.sub.kind==='p2p';
+    for(let k=0;k<(p2p?80:30);k++){ await new Promise(r=>setTimeout(r,150)); battleCheck(attempt); if(NET.sub&&(NET.sub.full||NET.sub.noHost)) break; if(peersOf('host').length){ found=true; break; } }
     if(NET.sub&&NET.sub.full){ await netLeave(); toast('방이 꽉 찼어요'); }
     else if(!found){ await netLeave(); toast('방을 찾을 수 없어요. 코드를 확인해 주세요'); }
     else if(peersOf('guest').length){ await netLeave(); toast('방이 꽉 찼어요'); }
-    else { AU.play('join'); ov('onlinePop',false); openRoom(); }
-  }catch(e){ toast('참가하지 못했어요. 잠시 후 다시 해주세요'); }
-  b.disabled=false; b.textContent='참가'; };
+    else { battleCheck(attempt);battleLock(false);AU.play('join');ov('onlinePop',false);openRoom(); }
+  }catch(e){ await netLeave();if(!e.cancelled&&attempt===battleAttempt)toast('참가하지 못했어요. 잠시 후 다시 해주세요'); }
+  finally{battleLock(false);b.textContent='참가';} };
 $('bLeaveRoom').onclick=async()=>{ AU.play('click'); await netLeave(); show('lobby'); updLobby(); };
 $('bStart').onclick=()=>{ AU.play('click'); hostStart(); };
 function openRoom(){
