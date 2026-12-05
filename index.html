@@ -412,7 +412,7 @@ html,body{background:#121c40}
 <div class="ov" id="mrPop"><div class="panel center invite"><button class="x" data-close="mrPop" aria-label="닫기">✕</button>
 <div class="ptitle" id="mrTitle">초대방</div><div class="inviteRow"><button class="btn" id="mrHost">방 만들기</button><button type="button" id="mrInvite" aria-label="방 코드 복사"></button></div>
 <div class="inviteRow"><input id="mrCode" aria-label="방 코드" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"><button class="btn" id="mrJoin">입장하기</button></div>
-<div id="mrStatus" role="status"></div></div></div>
+<div id="mrStatus" role="status"></div><button class="btn small gray" data-close="mrPop">‹ 로비로</button></div></div>
 <!-- 미니게임 화면 -->
 <div class="screen" id="mini">
   <div class="mcol"><div class="mp" id="mP0"><canvas id="mF0" width="160" height="160"></canvas><b>멍멍이</b><i>흑 · 먼저</i></div><button class="btn small" id="mRe">다시하기</button></div>
@@ -449,9 +449,9 @@ html,body{background:#121c40}
 
 <!-- Room -->
 <div class="screen bgsea center" id="room">
-  <button class="btn gray small topleft" id="bLeaveRoom">◀ 나가기</button>
+
   <div class="panel center" style="gap:10px">
-    <div class="row" style="gap:14px"><span class="ptitle" style="margin:0">방 코드</span><span class="code" id="rCode">0000</span></div>
+    <div class="row" style="gap:14px"><button class="btn gray small" id="bLeaveRoom">‹ 로비로</button><span class="ptitle" style="margin:0">방 코드</span><span class="code" id="rCode">0000</span></div>
     <div class="vs">
       <div class="slot" id="slot0"><canvas width="200" height="200" style="width:100%;border-radius:16px"></canvas><div class="nm"></div></div>
       <div class="vsT">VS</div>
@@ -2682,7 +2682,7 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
 
 /* ============================== 화면 연결 ============================== */
 const POPS=['settings','onlinePop','practicePop','customPop','startPop','miniPop','mrPop'];
-function closeTopPop(){ for(const id of POPS) if(isOn(id)){ ov(id,false); return true; } if(isOn('mini')){ MINI.exit(); return true; } return false; }
+function closeTopPop(){ for(const id of POPS) if(isOn(id)){ ov(id,false); return true; } if(isOn('mini')){ MINI.exit(); return true; } if(isOn('room')){ $('bLeaveRoom').click(); return true; } return false; }
 addEventListener('popstate',()=>{ if(mode==='menu'&&closeTopPop()&&POPS.some(isOn)) history.pushState({ov:1},''); });
 function togglePause(){ if(mode==='menu') return; releaseControls(); if(isOn('settings')){ ov('settings',false); return; } if(resultShown) return; const on=!isOn('pause'); ov('pause',on); paused=(mode==='practice')&&on; }
 $('pauseBtn').onclick=()=>{ AU.play('click'); togglePause(); };
@@ -2719,6 +2719,7 @@ $('bJoin').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; cons
 $('bLeaveRoom').onclick=async()=>{ AU.play('click'); await netLeave(); show('lobby'); updLobby(); };
 $('bStart').onclick=()=>{ AU.play('click'); hostStart(); };
 function openRoom(){
+  if(!history.state?.ov) history.pushState({ov:1},'');
   $('rCode').textContent=NET.code; show('room'); $('mapsR').dataset.m='';
   if(NET.role==='host'){ buildMaps($('mapsR'),sel.mapO,m=>{ sel.mapO=m; store.set('mapO2',m); pres({m}); }); $('bStart').style.display=''; }
   else { $('mapsR').innerHTML=''; $('bStart').style.display='none'; }
