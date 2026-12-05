@@ -347,6 +347,14 @@ html,body{background:#121c40}
 #wardDone{margin-top:4px}#customPop .panel{max-width:96vw}#customPop .chc{font-family:inherit}#customPop .chc span{display:none}
 #mini .mp b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:380px){.wardrobe{padding:5px;gap:18px}.outfit,.ward-fields{gap:7px}}
+
+#room,#mrPop,#settings{box-sizing:border-box;padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#room .panel,#mrPop .panel,#settings .panel{box-sizing:border-box;min-height:0;max-height:calc(100% - 12px)}
+#room .pin,#mrPop .pin,#settings .pin{min-height:0;justify-content:flex-start;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 76px);overflow-y:auto}
+#room .pin>*,#settings .pin>*,#mrPop .pin>*{flex-shrink:0}
+#rCode,#mrInvite{line-height:1.25;white-space:nowrap}
+#settings #bSetClose{box-sizing:border-box;align-self:center;width:112px;min-height:42px;font-size:17px;line-height:1.15;padding:7px 12px;margin:3px auto 8px}
+#fullHelp{border:3px solid #a77752;border-radius:18px;max-width:min(84vw,390px);max-height:80dvh;color:#553a30;background:#fff5e4;line-height:1.5}#fullHelp::backdrop{background:#13213899}
 </style>
 </head>
 <body>
@@ -1623,19 +1631,22 @@ const FS={
   el(){ return document.fullscreenElement||document.webkitFullscreenElement; },
   ok(){ const d=document.documentElement; return !!(d.requestFullscreen||d.webkitRequestFullscreen); },
   standalone(){ return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true; },
-  enter(){
+  enter(manual=false){
     if(this.el()||this.standalone()) return;
     const d=document.documentElement;
     try{ const r=d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen&&d.webkitRequestFullscreen();
-      if(r&&r.then) r.then(()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){} }).catch(()=>{});
-    }catch(e){}
+      if(r&&r.then) r.then(()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){} }).catch(()=>{if(manual) fullHelp();});
+    }catch(e){if(manual) fullHelp();}
   },
   exit(){ try{ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){} },
   toggle(){
-    if(!this.ok()){ toast(this.standalone()?'이미 전체화면이에요':'아이폰은 공유 버튼 → "홈 화면에 추가" 후 아이콘으로 열면 전체화면이에요',3600); return; }
-    this.el()?this.exit():this.enter();
+    if(this.standalone()){toast('이미 전체화면이에요');return;} if(!this.ok()){fullHelp();return;}
+    this.el()?this.exit():this.enter(true);
   }
 };
+function fullHelp(){
+  const d=$('fullHelp'); if(!d.open)d.showModal();
+}
 function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),ms||2200); }
 function ov(id,on){ if(id==='mrPop'&&!on&&!miniRoom.active) miniRoom.close(); $(id).classList.toggle('on',on); if(on){ const pn=$(id).querySelector('.pin'); if(pn) pn.scrollTop=0; } if(on&&mode==='menu'&&typeof POPS!=='undefined'&&POPS.includes(id)&&!(history.state&&history.state.ov)){ try{ history.pushState({ov:1},''); }catch(e){} } }
 
@@ -1710,7 +1721,7 @@ const joy={active:false,id:null,bx:0,by:0,dir:-1};
 function joyHome(){ const js=settings.joy/100, R=70*js; let x=Math.max(Math.min(SIDE/2,W*0.2),R+10); if(settings.lefty) x=W-x; return [x,H-Math.max(R+12,H*0.27)]; }
 function resetJoy(){ if(joy.active) return; [joy.bx,joy.by]=joyHome(); placeJoy(); }
 function armSync(){ document.querySelectorAll('#joyBase .arm').forEach((a,i)=>a.classList.toggle('on',i===joy.dir)); }
-function placeJoy(){ const jb=$('joyBase'), z=$('joyZone').getBoundingClientRect(); jb.style.left=(joy.bx-(z.width?z.left:0))+'px'; jb.style.top=joy.by+'px'; }
+function placeJoy(){ const jb=$('joyBase'), z=$('joyZone').getBoundingClientRect(); jb.style.left=(joy.bx-(z.width?z.left:0))+'px'; jb.style.top=(joy.by-z.top)+'px'; }
 function setKnob(dx,dy){ $('joyKnob').style.transform=`translate(${dx}px,${dy}px)`; }
 {
   const z=$('joyZone');
@@ -1719,7 +1730,8 @@ function setKnob(dx,dy){ $('joyKnob').style.transform=`translate(${dx}px,${dy}px
     if(settings.ctrl!=='joy'){ [joy.bx,joy.by]=joyHome(); }
     else { const lo=settings.lefty?W*0.55+R*0.3:R+4, hi=settings.lefty?W-R-4:W*0.45-R*0.3; joy.bx=clamp(e.clientX,lo,hi); joy.by=clamp(e.clientY,R+50,H-R-4); }
     placeJoy(); $('joyBase').classList.remove('idle'); joyMove(e); });
-  const end=e=>{ if(e.pointerId!==joy.id) return; joy.active=false; joy.id=null; joy.dir=-1; syncDir(); setKnob(0,0); armSync(); $('joyBase').classList.add('idle'); resetJoy(); };
+  const end=e=>{if(e.pointerId===joy.id) releaseControls(false);};
+  window.addEventListener('pointerup',end,true);window.addEventListener('pointercancel',end,true);
   z.addEventListener('pointermove',e=>{ if(e.pointerId===joy.id){ e.preventDefault(); const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents().slice(-1)[0]:e; joyMove(ev); } });
   z.addEventListener('pointerup',end); z.addEventListener('pointercancel',end); z.addEventListener('lostpointercapture',end);
 }
@@ -1750,7 +1762,13 @@ addEventListener('keydown',e=>{ if(e.target&&e.target.tagName==='INPUT') return;
   else if((e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyE')&&!e.repeat){ IN.needle=true; }
   else if(e.code==='Escape'&&mode!=='menu') togglePause();
   else if(e.code==='Escape') closeTopPop(); });
-addEventListener('blur',()=>{ keys.length=0; spaceHeld=false; syncDir(); });
+function releaseControls(all=true){
+  const id=joy.id;joy.id=null;joy.active=false;joy.dir=-1;if(all){keys.length=0;spaceHeld=false;IN.place=false;IN.needle=false;}syncDir();setKnob(0,0);armSync();$('joyBase').classList.add('idle');resetJoy();
+  if(id!=null&&$('joyZone').hasPointerCapture(id)) $('joyZone').releasePointerCapture(id);
+}
+addEventListener('blur',releaseControls);addEventListener('pagehide',releaseControls);
+addEventListener('orientationchange',releaseControls);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls();});
 addEventListener('keyup',e=>{ if(e.code==='Space') spaceHeld=false; if(e.code in KMAP){ const d=KMAP[e.code]; const i=keys.indexOf(d); if(i>=0) keys.splice(i,1); syncDir(); } });
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -1782,13 +1800,13 @@ function updHUD(){
 function hudOn(on){ ['hudL','hudR'].forEach(id=>$(id).classList.toggle('on',on)); $('hudT').style.display=on?'flex':'none'; $('ctrl').classList.toggle('on',on); }
 
 /* ============================== 게임 흐름 ============================== */
-function enterGame(m){
+function enterGame(m){releaseControls();
   if(m!=='guest') lastEv=evSeq;
   mode=m; resultShown=false; paused=false; lastCd=99; parts=[]; floats=[]; shake=0;
   ['result','pause','onlinePop','practicePop'].forEach(id=>ov(id,false)); show('__none');
   hudOn(true); buildHUD(); layout(); BGM.start(G.mapId);
 }
-function leaveGame(to){
+function leaveGame(to){releaseControls();
   mode='menu'; G=null; ov('result',false); ov('pause',false); hudOn(false);
   BGM.start('title'); show(to||'lobby'); if((to||'lobby')==='lobby') updLobby();
 }
@@ -2666,7 +2684,7 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
 const POPS=['settings','onlinePop','practicePop','customPop','startPop','miniPop','mrPop'];
 function closeTopPop(){ for(const id of POPS) if(isOn(id)){ ov(id,false); return true; } if(isOn('mini')){ MINI.exit(); return true; } return false; }
 addEventListener('popstate',()=>{ if(mode==='menu'&&closeTopPop()&&POPS.some(isOn)) history.pushState({ov:1},''); });
-function togglePause(){ if(mode==='menu') return; if(isOn('settings')){ ov('settings',false); return; } if(resultShown) return; const on=!isOn('pause'); ov('pause',on); paused=(mode==='practice')&&on; }
+function togglePause(){ if(mode==='menu') return; releaseControls(); if(isOn('settings')){ ov('settings',false); return; } if(resultShown) return; const on=!isOn('pause'); ov('pause',on); paused=(mode==='practice')&&on; }
 $('pauseBtn').onclick=()=>{ AU.play('click'); togglePause(); };
 $('bResume').onclick=()=>{ AU.play('click'); ov('pause',false); paused=false; };
 $('bQuit').onclick=async()=>{ AU.play('click'); ov('pause',false); paused=false;
@@ -2733,7 +2751,7 @@ setInterval(()=>{ if(mode==='menu'&&NET.role==='guest'&&NET.sub){ const r=guestT
 /* ----- 설정 ----- */
 function segSync(){ document.querySelectorAll('#sJoy button').forEach(b=>b.classList.toggle('on',+b.dataset.v===settings.joy)); document.querySelectorAll('#sCtrl button').forEach(b=>b.classList.toggle('on',b.dataset.v===settings.ctrl)); $('sLefty').classList.toggle('on',settings.lefty); }
 function openSettings(){ $('sBgm').value=settings.bgm; $('sSfx').value=settings.sfx; segSync(); $('sBgmOn').classList.toggle('on',settings.bgmOn); $('sSfxOn').classList.toggle('on',settings.sfxOn);
-  const fb=$('bFull3'); fb.disabled=!FS.ok(); fb.textContent=FS.standalone()?'이미 전체화면':FS.ok()?(FS.el()?'전체화면 끄기':'전체화면 켜기'):'지원 안 함'; fb.title=FS.ok()?'':'아이폰은 공유 → 홈 화면에 추가 후 아이콘으로 열면 전체화면'; $('vBgm').textContent=settings.bgm; $('vSfx').textContent=settings.sfx; $('sVib').classList.toggle('on',settings.vib); ov('settings',true); }
+  const fb=$('bFull3'); fb.disabled=false; fb.textContent=FS.standalone()?'이미 전체화면':FS.ok()?(FS.el()?'전체화면 끄기':'전체화면 켜기'):'전체화면 안내'; fb.title=FS.ok()?'':'아이폰은 공유 → 홈 화면에 추가 후 아이콘으로 열면 전체화면'; $('vBgm').textContent=settings.bgm; $('vSfx').textContent=settings.sfx; $('sVib').classList.toggle('on',settings.vib); ov('settings',true); }
 $('bFull').onclick=$('bFull2').onclick=$('bFull3').onclick=()=>{ AU.init(); AU.play('click'); FS.toggle(); setTimeout(()=>{ if(isOn('settings')) openSettings(); },300); };
 $('bSet1').onclick=()=>{ AU.init(); AU.play('click'); openSettings(); };
 $('bSet2').onclick=()=>{ AU.play('click'); openSettings(); };
@@ -2771,5 +2789,5 @@ document.querySelectorAll('.panel').forEach(p=>{ const pin=document.createElemen
 window.__wbp={get G(){return G}, set G(v){G=v}, get mode(){return mode}, match, newGame, step, botInput, BOT, MAPS, MAP_IDS, COLS, ROWS, DX, DY, isSolid, isBreak, snapOf, passable, movePlayer, driveMove, placeBalloon, overlaps, dangerMap, bfs, BAL, IN, get tutOn(){return tutOn}, get names(){return names}, get resultShown(){return resultShown}, get myIdx(){return myIdx}, get debris(){return debris}, get floats(){return floats}, get inputKind(){return inputKind}, drawBalloon, BGM, AU, SMP, AUDIO, MINI, MINIS, XA, settings, sel, PEX, drawCritter, SNOW};
 }
 </script>
-</body>
+<dialog id="fullHelp"><form method="dialog"><h3>전체화면으로 열기</h3><p>아이폰에서는 Safari의 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요. ‘웹 앱으로 열기’가 보이면 켠 뒤, 홈 화면의 게임 아이콘으로 실행하세요.</p><p>다른 기기에서는 브라우저의 전체화면 메뉴를 확인하세요.</p><button class="btn small">확인</button></form></dialog></body>
 </html>
