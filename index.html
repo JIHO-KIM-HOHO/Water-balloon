@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-visual">
 <meta name="theme-color" content="#0b2140">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -385,6 +385,8 @@ html,body{background:#121c40}
 #mini #mHint{font-size:clamp(11px,3.1vh,14px);min-height:2em;line-height:1.25}
 #swatches button{min-width:40px;min-height:40px}
 #mrCode{font-size:16px;min-height:44px}
+input:not([type=range]),textarea{font-size:max(16px,1em)!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #mrInvite{min-height:44px}
 #miniPop .miniArt{background-size:auto 92%,cover;background-position:center}
 @media(max-height:350px){#mini .mcol{gap:4px}#mini .mp canvas{width:32px;height:32px}#mini .mp b{font-size:12px;margin-top:2px}#mini .mp i{font-size:11px}#mini .mcol .btn{min-height:40px}#mini #mHint{min-height:1.4em}#miniPop .miniArt{height:52px}#miniPop .panel>.pin{gap:6px!important}}
@@ -511,7 +513,7 @@ html,body{background:#121c40}
 </div>
 <div class="ov" id="mrPop"><div class="panel center invite"><button class="x" data-close="mrPop" aria-label="닫기">✕</button>
 <div class="ptitle" id="mrTitle">초대방</div><div class="inviteRow"><button class="btn" id="mrHost">방 만들기</button><button type="button" id="mrInvite" aria-label="방 코드 복사"></button></div>
-<div class="inviteRow"><input id="mrCode" aria-label="방 코드" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"><button class="btn" id="mrJoin">입장하기</button></div>
+<div class="inviteRow"><input id="mrCode" aria-label="방 코드" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" autocomplete="off" maxlength="4" placeholder="숫자 4자리"><button class="btn" id="mrJoin">입장하기</button></div>
 <div id="mrStatus" role="status"></div><button class="btn small gray" data-close="mrPop">‹ 로비로</button></div></div>
 <!-- 미니게임 화면 -->
 <div class="screen" id="mini">
@@ -540,7 +542,7 @@ html,body{background:#121c40}
     <div class="ptitle">꾸미기</div>
     <div class="wardrobe">
       <div class="outfit"><div class="chs" id="chCards"></div><div class="cprev"><canvas id="cPrev" width="500" height="164"></canvas></div></div>
-      <div class="ward-fields"><label for="wardNick">닉네임</label><input id="wardNick" class="inp" maxlength="8" placeholder="꼬마해적" autocomplete="off">
+      <div class="ward-fields"><label for="wardNick">닉네임</label><input id="wardNick" class="inp" maxlength="8" enterkeyhint="done" placeholder="꼬마해적" autocomplete="off">
       <div class="colorLabel">캐릭터 색상 <b id="toneName"></b></div><div id="swatches" aria-label="캐릭터 색상"></div>
       <button class="btn small" id="wardDone">저장하고 닫기</button></div>
     </div>
@@ -570,7 +572,7 @@ html,body{background:#121c40}
     <div class="ptitle">둘이서 대전</div>
     <button class="btn" id="bCreate">방 만들기</button>
     <div class="hint">또는 친구에게 받은 방 코드로 참가</div>
-    <div class="row"><input class="inp" id="joinCode" inputmode="numeric" maxlength="4" placeholder="코드 4자리"><button class="btn blue" id="bJoin">참가</button></div>
+    <div class="row"><input class="inp" id="joinCode" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" autocomplete="off" maxlength="4" placeholder="코드 4자리"><button class="btn blue" id="bJoin">참가</button></div>
   </div>
 </div>
 <!-- 연습 팝업 -->
@@ -1789,7 +1791,7 @@ function updLobby(){
 /* ----- 레이아웃 ----- */
 function joyScale(){return Math.min(settings.joy/100,Math.max(.55,(H-SAFE.t-SAFE.b-90)/200));}
 function layout(){
-  DPR=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; readSafe();
+  DPR=Math.min(2,window.devicePixelRatio||1); const vs=viewSize(); W=vs.w; H=vs.h; readSafe();
   cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
   TS=Math.max(1,Math.floor(Math.min((H-SAFE.t-SAFE.b-8)/ROWS,(W-SAFE.l-SAFE.r-8)/COLS)));
   BX=Math.round(SAFE.l+(W-SAFE.l-SAFE.r-TS*COLS)/2); BY=Math.round(SAFE.t+(H-SAFE.t-SAFE.b-TS*ROWS)/2); SIDE=Math.min(BX-SAFE.l,W-SAFE.r-BX-TS*COLS);
@@ -1817,7 +1819,27 @@ function layout(){
   $('joyBase').classList.toggle('dpad',settings.ctrl==='dpad'); $('joyBase').classList.toggle('fixed',settings.ctrl==='fix'); resetJoy();
   xLayout();
 }
-addEventListener('resize',layout);
+/* ----- 뷰포트·키보드 (iOS/Android 공통) ----- */
+function typing(){ const a=document.activeElement; return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.type!=='range'; }
+let stableH=0;
+function viewSize(){ const de=document.documentElement; const w=Math.round(de.clientWidth||innerWidth); let h=Math.round(Math.min(de.clientHeight||innerHeight,innerHeight));
+  // 키보드 때문에 높이만 줄어든 경우 이전 높이 유지 → 게임 화면이 작아지지 않음
+  if(typing()&&stableH&&h<stableH&&Math.abs(w-(W||w))<2) h=stableH; else stableH=h;
+  return {w:Math.max(1,w),h:Math.max(1,h)}; }
+function resetScroll(){ if(scrollX||scrollY) scrollTo(0,0); document.documentElement.scrollTop=document.body.scrollTop=0; document.documentElement.scrollLeft=document.body.scrollLeft=0; }
+let relayT=0;
+function relayout(){ clearTimeout(relayT); layout(); relayT=setTimeout(()=>{ resetScroll(); layout(); },350); }
+addEventListener('resize',()=>{ if(typing()) return; relayout(); });
+addEventListener('orientationchange',()=>{ if(typing()) document.activeElement.blur(); setTimeout(relayout,120); setTimeout(relayout,600); });
+if(window.visualViewport) visualViewport.addEventListener('resize',()=>{ if(!typing()) relayout(); });
+// 키보드가 닫히면 iOS가 남겨두는 스크롤 밀림을 되돌림
+document.addEventListener('focusout',()=>setTimeout(()=>{ if(!typing()){ resetScroll(); relayout(); } },60));
+addEventListener('scroll',()=>{ if(!typing()) resetScroll(); },{passive:true});
+// 입력칸 밖을 누르면 키보드 닫기 (iOS 숫자패드엔 닫기 키가 없음)
+document.addEventListener('pointerdown',e=>{ if(typing()&&e.target!==document.activeElement&&!(e.target.closest&&e.target.closest('input,textarea,label'))) document.activeElement.blur(); },true);
+// 4자리 코드를 다 입력하면 자동으로 키보드 닫기
+for(const id of ['mrCode','joinCode']){ const el=document.getElementById(id); if(el) el.addEventListener('input',()=>{ el.value=el.value.replace(/\D/g,'').slice(0,4); if(el.value.length===4) el.blur(); }); }
+if(window.visualViewport) visualViewport.addEventListener('scroll',()=>{ if(!typing()) resetScroll(); });
 
 /* ----- 입력 ----- */
 const IN={dir:-1,dir2:-1,place:false,needle:false};
@@ -2549,7 +2571,6 @@ function makeOmok(api){
     c.save(); c.globalAlpha=.1;
     charm(c,B*.32,B*.48,B*.13,false); charm(c,B*.65,B*.48,B*.13,true); c.restore();
     c.save();c.fillStyle='#fff1d2';c.textAlign='center';c.textBaseline='middle';c.font='600 '+Math.max(7,B*.021)+'px system-ui';
-    for(let n=0;n<N;n++){const at=m+n*cs;c.fillText('ABCDEFGHIJKLMNO'[n],at,B*.022);c.fillText(String(N-n),B*.019,at);}
     for(let n=0;n<8;n++)paw(c,B*(.11+n*.11),B*.979,B*.013,'#ffdfba');
     c.restore();
       c.strokeStyle='rgba(80,45,15,.74)'; c.lineWidth=Math.max(1,B*0.0028); c.beginPath();
@@ -2707,7 +2728,7 @@ function makeAlkkagi(api){
         ice.width=ice.height=Math.ceil(B*Math.min(2,devicePixelRatio||1));
         drawRink(ice.getContext('2d'),ice.width);
       }
-      c.drawImage(ice,0,0,B,B);
+      if(api.flip?.()){ c.save(); c.translate(B,B); c.rotate(Math.PI); c.drawImage(ice,0,0,B,B); c.restore(); } else c.drawImage(ice,0,0,B,B);
       for(const s of st){ if(!s.alive) continue; const k=s.fall?Math.max(0,1-s.fall/0.45):1; c.globalAlpha=k;
         const mine=!over&&!moving&&s.p===turn; drawStone(c,s.x*B,s.y*B,R*(0.4+0.6*k),s.p===1,mine?(s===sel?'#ffd54a':'rgba(255,214,80,.45)'):null); c.globalAlpha=1; }
       if(sel&&drag){ const dx=drag.sx-drag.x, dy=drag.sy-drag.y, L=Math.hypot(dx,dy), pw=Math.min(1,L/(MAXP*B)); if(pw>0.04){
@@ -2715,8 +2736,8 @@ function makeAlkkagi(api){
         const col=pw<0.4?'#5fd06a':pw<0.75?'#ffc21a':'#e8383f';
         c.strokeStyle=col; c.fillStyle=col; c.lineWidth=Math.max(4,R*0.42); c.lineCap='round'; c.beginPath(); c.moveTo(x0+ux*R*1.2,y0+uy*R*1.2); c.lineTo(x0+ux*len,y0+uy*len); c.stroke();
         c.beginPath(); c.moveTo(x0+ux*(len+R*0.9),y0+uy*(len+R*0.9)); c.lineTo(x0+ux*len-uy*R*0.7,y0+uy*len+ux*R*0.7); c.lineTo(x0+ux*len+uy*R*0.7,y0+uy*len-ux*R*0.7); c.closePath(); c.fill();
-        c.save();c.fillStyle='#284951';rr(c,B*.32,B*.928,B*.36,B*.025,B*.012);c.fill();c.fillStyle=col;rr(c,B*.322,B*.931,B*.356*pw,B*.019,B*.008);c.fill();c.restore();
-        c.font=`${Math.round(R*0.9)}px Jua,sans-serif`; c.textAlign='center'; c.lineWidth=4; c.strokeStyle='#4a2410'; c.strokeText(Math.round(pw*100)+'%',x0,y0-R*1.6); c.fillStyle='#fff'; c.fillText(Math.round(pw*100)+'%',x0,y0-R*1.6); } }
+        const fl=!!api.flip?.(); c.save(); if(fl){c.translate(B,B);c.rotate(Math.PI);} c.fillStyle='#284951';rr(c,B*.32,B*.928,B*.36,B*.025,B*.012);c.fill();c.fillStyle=col;rr(c,B*.322,B*.931,B*.356*pw,B*.019,B*.008);c.fill();c.restore();
+        c.save(); c.translate(x0,y0+(fl?R*1.6:-R*1.6)); if(fl) c.rotate(Math.PI); c.font=`${Math.round(R*0.9)}px Jua,sans-serif`; c.textAlign='center'; c.lineWidth=4; c.strokeStyle='#4a2410'; c.strokeText(Math.round(pw*100)+'%',0,0); c.fillStyle='#fff'; c.fillText(Math.round(pw*100)+'%',0,0); c.restore(); } }
     },
     down(x,y){ if(over||moving) return; let best=null, bd=R*1.9; for(const s of alive(turn)){ const d=Math.hypot(s.x*B-x,s.y*B-y); if(d<bd){ bd=d; best=s; } }
       if(best){ sel=best; drag={sx:x,sy:y,x,y}; api.sfx('select'); } },
@@ -2841,7 +2862,7 @@ $('mrInvite').onclick=async()=>{
   catch{ $('mrStatus').textContent='위의 숫자 네 자리를 상대에게 보내세요.'; }
 };
 $('mrJoin').onclick=()=>miniRoom.connect('guest');
-$('mrCode').onkeydown=e=>{ if(e.key==='Enter'&&!$('mrJoin').disabled) miniRoom.connect('guest'); };
+$('mrCode').onkeydown=e=>{ if(e.key==='Enter'){ e.target.blur(); if(!$('mrJoin').disabled) miniRoom.connect('guest'); } };
 addEventListener('pagehide',()=>miniRoom.close());
 
 const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
@@ -2865,10 +2886,11 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
     });
     $('rulesBtn').hidden=id!=='omok';
     this.id=id; const M=MINIS[id]; this.res=null;
-    const api={ setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:w=>this.finish(w), sfx:n=>AU.play(n), players:this.players };
+    this.flip=id==='alkkagi'&&guest; // 알까기: 내 알이 항상 아래쪽
+    const api={ flip:()=>this.flip, setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:w=>this.finish(w), sfx:n=>AU.play(n), players:this.players };
     try{ if(!(history.state&&history.state.ov)) history.pushState({ov:1},''); }catch(e){}
     $('mP0').querySelector('i').textContent='흑 · 선공'; $('mP1').querySelector('i').textContent='백 · 후공'; this.g=M.make(api); $('mTitle').textContent=M.name; $('mRes').classList.remove('on'); show('mini'); this.layout(); this.g.reset(); this.faces(); this.syncTurn(); },
-  exit(){ miniRoom.close(); clearTimeout(this.resultTimer); this.botAt=0; this.id=null; this.g=null; $('mRes').classList.remove('on'); show('lobby'); updLobby(); },
+  exit(){ this.flip=false; miniRoom.close(); clearTimeout(this.resultTimer); this.botAt=0; this.id=null; this.g=null; $('mRes').classList.remove('on'); show('lobby'); updLobby(); },
   restart(){ clearTimeout(this.resultTimer); if(!this.g) return; $('mRes').classList.remove('on'); this.res=null; this.g.reset(); this.faces(); this.syncTurn(); },
   faces(ex){ for(let p=0;p<2;p++){ const cv=$('mF'+p); const e=ex?ex[p]:'smile'; drawFaceCanvas(cv,this.players[p].ch,e,false,this.players[p].tone); } },
   syncTurn(){ for(let p=0;p<2;p++) $('mP'+p).classList.toggle('on',this.res==null&&this.turn===p); },
@@ -2886,7 +2908,7 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
     if(miniRoom.active&&miniRoom.role==='host'&&performance.now()>=miniRoom.nextSend){
       miniRoom.nextSend=performance.now()+60; miniRoom.publish();
     }
-    const cv=$('mcv'), c=cv.getContext('2d'), d=cv.width/this.B; c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,this.B,this.B); this.g.draw(c,this.B,t,dt);
+    const cv=$('mcv'), c=cv.getContext('2d'), d=cv.width/this.B; c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,this.B,this.B); if(this.flip) c.setTransform(-d,0,0,-d,cv.width,cv.height); this.g.draw(c,this.B,t,dt); c.setTransform(d,0,0,d,0,0);
     if(miniRoom.active){
       const label=miniRoom.vote===miniRoom.round?'요청 취소':miniRoom.peerVote===miniRoom.round?'재대국 수락':'재대국 요청';
       for(const id of ['mRe','mRe2']) if($(id).textContent!==label) $(id).textContent=label;
@@ -2895,7 +2917,7 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
       this.g.counts().forEach((n,i)=>{const el=$('mP'+i).querySelector('i'); const s=(i?'백':'흑')+' · '+n+'알'; if(el.textContent!==s) el.textContent=s;});
     }
     const h=this.res!=null?'':this.g.feedback?.()|| (miniRoom.active&&!miniRoom.canPlay()?'상대의 차례예요':this.solo&&this.turn===1?this.players[1].name+'의 차례예요':this.g.hint()); const hn=$('mHint'); if(hn.textContent!==h) hn.textContent=h; },
-  pt(e){ const r=$('mcv').getBoundingClientRect(); return [(e.clientX-r.left)*this.B/r.width,(e.clientY-r.top)*this.B/r.height]; }
+  pt(e){ const r=$('mcv').getBoundingClientRect(), x=(e.clientX-r.left)*this.B/r.width, y=(e.clientY-r.top)*this.B/r.height; return this.flip?[this.B-x,this.B-y]:[x,y]; }
 };
 { const cv=$('mcv');
   cv.addEventListener('pointerdown',e=>{ if(!MINI.g || !miniRoom.canPlay() || !e.isPrimary || (MINI.solo&&MINI.turn===1)) return; e.preventDefault(); AU.init(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} const [x,y]=MINI.pt(e); MINI.g.down(x,y,e); });
@@ -3020,7 +3042,7 @@ $('sVib').onclick=()=>{ settings.vib=!settings.vib; store.set('vib',settings.vib
 document.querySelectorAll('.panel').forEach(p=>{ const pin=document.createElement('div'); pin.className='pin'+(p.classList.contains('center')?' center':''); pin.style.gap=p.style.gap;
   [...p.childNodes].forEach(n=>{ if(!(n.classList&&n.classList.contains('x'))) pin.appendChild(n); }); p.appendChild(pin); });
 // 테스트용 노출
-window.__wbp={get G(){return G}, set G(v){G=v}, get mode(){return mode}, match, newGame, step, botInput, BOT, MAPS, MAP_IDS, COLS, ROWS, DX, DY, isSolid, isBreak, snapOf, passable, movePlayer, driveMove, placeBalloon, overlaps, dangerMap, bfs, BAL, IN, get tutOn(){return tutOn}, get names(){return names}, get resultShown(){return resultShown}, get myIdx(){return myIdx}, get debris(){return debris}, get floats(){return floats}, get inputKind(){return inputKind}, drawBalloon, BGM, AU, SMP, AUDIO, MINI, MINIS, XA, settings, sel, PEX, drawCritter, SNOW};
+window.__wbp={get G(){return G}, set G(v){G=v}, get MINI(){return MINI}, get mode(){return mode}, match, newGame, step, botInput, BOT, MAPS, MAP_IDS, COLS, ROWS, DX, DY, isSolid, isBreak, snapOf, passable, movePlayer, driveMove, placeBalloon, overlaps, dangerMap, bfs, BAL, IN, get tutOn(){return tutOn}, get names(){return names}, get resultShown(){return resultShown}, get myIdx(){return myIdx}, get debris(){return debris}, get floats(){return floats}, get inputKind(){return inputKind}, drawBalloon, BGM, AU, SMP, AUDIO, MINI, MINIS, XA, settings, sel, PEX, drawCritter, SNOW};
 }
 </script>
 <dialog id="fullHelp"><form method="dialog"><h3>전체화면으로 열기</h3><p>아이폰에서는 Safari의 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요. ‘웹 앱으로 열기’가 보이면 켠 뒤, 홈 화면의 게임 아이콘으로 실행하세요.</p><p>다른 기기에서는 브라우저의 전체화면 메뉴를 확인하세요.</p><button class="btn small">확인</button></form></dialog><dialog id="omRules"><form method="dialog"><h3>오목 규칙</h3><p>흑이 먼저 두고, 빈 교차점에 한 알씩 번갈아 놓아요. 가로·세로·대각선으로 정확히 다섯 알을 이으면 승리해요.</p><p>흑은 한 수로 열린 3을 두 개 이상 만드는 3·3 자리에 둘 수 없어요. 금수는 착수되지 않으며 흑의 차례가 유지돼요. 백은 3·3 제한이 없어요.</p><p>흑·백 모두 정확히 다섯 알이면 승리하며, 여섯 알 이상은 승리로 세지 않아요. 판이 가득 차면 무승부예요. 4·4 금수는 적용하지 않는 간이 규칙이에요.</p><button class="btn small">확인</button></form></dialog></body>
