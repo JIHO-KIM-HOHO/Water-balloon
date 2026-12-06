@@ -2220,6 +2220,206 @@ function makeAlkkagi(api){
   };
 }
 
+/* ============================== 두리 던전 (횡스크롤 시제품) ==============================
+   1인 플레이 · 방 3개 + 보스 방. 화면은 100×100 논리 좌표로 그린 뒤 보드 크기에 맞춰 늘린다.
+   x: 가로(방 안 위치), y: 깊이(바닥 띠 안의 위아래), z: 점프 높이.                     */
+const DKEYS=new Set(), DPRESS=new Set();   // DPRESS: 한 프레임 안에 눌렀다 뗀 키도 놓치지 않게
+const DKEY_CODES=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyZ','KeyX','KeyA','KeyS','KeyD'];
+addEventListener('keydown',e=>{ if(MINI.id!=='dungeon'||!isOn('mini')||e.target?.closest?.('input,textarea,select')) return;
+  if(DKEY_CODES.includes(e.code)){ e.preventDefault(); if(!e.repeat){ DKEYS.add(e.code); DPRESS.add(e.code); } } });
+addEventListener('keyup',e=>DKEYS.delete(e.code));
+addEventListener('blur',()=>DKEYS.clear());
+const DUN={
+  FT:56, FB:94,                                    // 바닥 띠의 위·아래 (깊이 범위)
+  ENEMY:{
+    snow:{name:'눈덩이',hp:30,spd:17,r:5,dmg:8,score:100,body:'#f4fbff',edge:'#8fb7da'},
+    crate:{name:'상자 괴물',hp:64,spd:10,r:6.5,dmg:12,score:150,body:'#c98a4b',edge:'#7a4a22'},
+    boss:{name:'대왕 눈사람',hp:520,spd:12,r:13,dmg:16,score:2000,body:'#ffffff',edge:'#6f97c4'}
+  },
+  ROOMS:[
+    {name:'눈길 입구',w:180,sky:['#bfe3ff','#eaf6ff'],floor:'#e9f1fb',line:'#c9d9ee',waves:[[['snow',70,64],['snow',110,82],['snow',140,70]]]},
+    {name:'선물 창고',w:200,sky:['#ffd9c2','#fff1e6'],floor:'#e8cfae',line:'#cfae86',waves:[[['crate',90,70],['snow',130,62],['snow',140,86]],[['crate',150,66],['crate',170,84]]]},
+    {name:'얼음 다리',w:200,sky:['#a9d3f5','#e2f2ff'],floor:'#cfe9fb',line:'#9fcbe9',waves:[[['snow',80,62],['snow',90,88],['crate',140,74]],[['snow',150,64],['snow',160,86],['crate',175,74],['snow',185,70]]]},
+    {name:'대왕 눈사람의 방',w:100,sky:['#4a5a9c','#9aa9dc'],floor:'#dbe4f6',line:'#b4c2e2',boss:true,waves:[[['boss',72,74]]]}
+  ],
+  // 캐릭터별 기본 공격: 두두는 앞에서 넓게 터뜨리는 근거리, 리리는 멀리 던지는 원거리
+  ATK:[{kind:'burst',range:17,depth:9,dmg:14,cd:.32},{kind:'throw',speed:95,dmg:10,cd:.3}],
+  SKILL:[{key:'A',name:'물폭탄',cd:5},{key:'S',name:'얼음풍선',cd:7},{key:'D',name:'연속풍선',cd:9}]
+};
+function makeDungeon(api){
+  const ch=api.players[0].ch, tone=api.players[0].tone, A=DUN.ATK[ch]||DUN.ATK[0];
+  let S, B=300;
+  const touch={stick:null,btn:new Map(),show:inputKind==='touch'};
+  const BTN=[{id:'atk',x:84,y:84,r:9,label:'공격',key:'KeyZ'},{id:'jump',x:70,y:91,r:6,label:'점프',key:'KeyX'},
+    {id:0,x:68,y:76,r:5.6,label:'A',key:'KeyA'},{id:1,x:75,y:67,r:5.6,label:'S',key:'KeyS'},{id:2,x:86,y:66,r:5.6,label:'D',key:'KeyD'}];
+  const room=()=>DUN.ROOMS[S.room];
+  function newEnemy(k,x,y){ const E=DUN.ENEMY[k]; return {k,x,y,z:0,hp:E.hp,max:E.hp,face:-1,hit:0,frz:0,cd:1,kx:0,act:null,actT:2.5,dead:0}; }
+  function enterRoom(i){ S.room=i; S.wave=0; S.foes=[]; S.shots=[]; S.fx=[]; S.cam=0; S.p.x=12; S.p.y=(DUN.FT+DUN.FB)/2; S.p.z=0; S.p.vz=0; S.fade=1; spawnWave(); }
+  function spawnWave(){ const w=room().waves[S.wave]; if(!w) return; for(const [k,x,y] of w) S.foes.push(newEnemy(k,x,y)); S.banner=S.wave?'적이 더 몰려와요!':room().name; S.bannerT=1.6; }
+  function cleared(){ return S.foes.every(f=>f.hp<=0) && S.wave>=room().waves.length-1; }
+  function hitFoe(f,dmg,opt={}){ if(f.hp<=0) return; f.hp-=dmg; f.hit=.16; S.combo++; S.comboT=1.2;
+    f.kx+=(opt.dir||S.p.face)*(f.k==='boss'?1.2:opt.kb||5); if(opt.frz) f.frz=Math.max(f.frz,opt.frz);
+    S.fx.push({t:'num',x:f.x,y:f.y,z:f.z+DUN.ENEMY[f.k].r*2+4,v:dmg,life:.7});
+    if(f.hp<=0){ f.hp=0; f.dead=.6; S.score+=DUN.ENEMY[f.k].score; S.kills++; api.sfx(f.k==='boss'?'boom':'pop');
+      for(let k=0;k<8;k++) S.fx.push({t:'drop',x:f.x,y:f.y,z:6,vx:(Math.random()-.5)*50,vz:30+Math.random()*30,life:.6}); }
+    else api.sfx('select'); }
+  function splash(x,y,r,dmg,opt={}){ S.fx.push({t:'ring',x,y,r,life:.35,max:.35,ice:!!opt.frz});
+    for(const f of S.foes) if(f.hp>0 && Math.abs(f.x-x)<r+DUN.ENEMY[f.k].r && Math.abs(f.y-y)<r*.6) hitFoe(f,dmg,{...opt,dir:Math.sign(f.x-x)||S.p.face}); }
+  function shoot(o){ S.shots.push({x:S.p.x+S.p.face*5,y:S.p.y,z:S.p.z+7,vx:S.p.face*(o.speed||90),vy:o.vy||0,dmg:o.dmg,frz:o.frz||0,life:o.life||.8,big:o.big||1,foe:false}); }
+  function attack(){ const p=S.p; if(p.atk>0) return; p.atk=A.cd; p.swing=.18;
+    if(A.kind==='burst'){ const third=S.combo%3===2; splash(p.x+p.face*A.range*.55,p.y,A.range*.55,third?A.dmg*2:A.dmg,{kb:third?10:5}); }
+    else shoot({speed:A.speed,dmg:A.dmg}); }
+  function skill(i){ const p=S.p; if(p.cds[i]>0) return; p.cds[i]=DUN.SKILL[i].cd; p.swing=.25; api.sfx('place');
+    if(i===0) splash(p.x,p.y,21,30,{kb:9});
+    else if(i===1) shoot({speed:70,dmg:15,frz:2.2,life:1.2,big:1.4});
+    else for(let k=-2;k<=2;k++) shoot({speed:85,vy:k*9,dmg:10,life:.9}); }
+  function hurt(dmg,from){ const p=S.p; if(p.inv>0||S.state!=='play') return; p.hp=Math.max(0,p.hp-dmg); p.inv=.9; p.kx=(Math.sign(p.x-from)||1)*6; S.shake=.25; api.sfx('select');
+    S.fx.push({t:'num',x:p.x,y:p.y,z:p.z+20,v:dmg,life:.7,bad:true});
+    if(p.hp<=0) end(false); }
+  function end(win){ if(S.state!=='play') return; S.state=win?'clear':'fail';
+    const sec=Math.round(S.time), bonus=win?Math.max(0,3000-sec*15)+S.p.hp*10:0; S.score+=bonus;
+    setTimeout(()=>{ if(game.S===S) api.finish(win?0:-1, win?`던전 클리어! ${S.score}점 · ${sec}초`:`쓰러졌어요… ${S.score}점`); },900); }
+  function bossAI(f,dt){ const p=S.p, E=DUN.ENEMY.boss; f.actT-=dt;
+    if(f.act==='charge'){ f.x+=f.face*55*dt; f.chT-=dt; if(Math.abs(f.x-p.x)<E.r+4&&Math.abs(f.y-p.y)<8&&p.z<8) hurt(E.dmg+6,f.x);
+      if(f.chT<=0||f.x<12||f.x>room().w-12){ f.act=null; f.actT=2.2; } return; }
+    if(f.act==='windup'){ f.chT-=dt; if(f.chT<=0){ f.act='charge'; f.chT=.9; } return; }
+    if(f.actT<=0){ f.face=Math.sign(p.x-f.x)||-1;
+      if(Math.random()<.5){ f.act='windup'; f.chT=.6; S.banner='돌진!'; S.bannerT=.6; }
+      else{ for(let k=-1;k<=1;k++) S.shots.push({x:f.x+f.face*10,y:f.y,z:16,vx:f.face*48,vy:k*12+(p.y-f.y)*.4,dmg:10,life:2.2,big:1.6,foe:true}); f.actT=2.4; }
+      return; }
+    return true; }
+  function update(dt){ if(!S||S.state==='intro') return; S.t+=dt; if(S.state!=='play'){ stepFx(dt); return; } S.time+=dt;
+    const p=S.p, k=n=>DKEYS.has(n)||DPRESS.has(n)||[...touch.btn.values()].some(b=>b.key===n);
+    let mx=(k('ArrowRight')?1:0)-(k('ArrowLeft')?1:0), my=(k('ArrowDown')?1:0)-(k('ArrowUp')?1:0);
+    if(touch.stick){ const s=touch.stick, dx=s.x-s.ox, dy=s.y-s.oy, L=Math.hypot(dx,dy); if(L>2.5){ mx=dx/Math.max(L,8); my=dy/Math.max(L,8); } }
+    if(mx) p.face=Math.sign(mx);
+    p.moving=!!(mx||my); p.walk=(p.walk+dt*(p.moving?2.2:0))%1;
+    const maxX=cleared()&&S.room<DUN.ROOMS.length-1?room().w+4:room().w-6;
+    p.x=Math.max(5,Math.min(maxX,p.x+mx*32*dt+p.kx*dt*8)); p.y=Math.max(DUN.FT+2,Math.min(DUN.FB-2,p.y+my*22*dt)); p.kx*=Math.pow(.02,dt);
+    if(k('KeyX')&&p.z<=0&&!S.jumpHeld){ p.vz=62; S.jumpHeld=true; api.sfx('click'); } if(!k('KeyX')) S.jumpHeld=false;
+    p.vz-=190*dt; p.z=Math.max(0,p.z+p.vz*dt); if(p.z===0) p.vz=Math.max(0,p.vz);
+    if(k('KeyZ')) attack(); ['KeyA','KeyS','KeyD'].forEach((n,i)=>{ if(k(n)) skill(i); });
+    p.atk=Math.max(0,p.atk-dt); p.swing=Math.max(0,p.swing-dt); p.inv=Math.max(0,p.inv-dt); p.cds=p.cds.map(c=>Math.max(0,c-dt));
+    S.comboT-=dt; if(S.comboT<=0) S.combo=0;
+    for(const f of S.foes){ const E=DUN.ENEMY[f.k]; if(f.hp<=0){ f.dead=Math.max(0,f.dead-dt); continue; }
+      f.hit=Math.max(0,f.hit-dt); f.cd=Math.max(0,f.cd-dt); f.x+=f.kx*dt*8; f.kx*=Math.pow(.02,dt);
+      if(f.frz>0){ f.frz-=dt; continue; }
+      if(f.k==='boss'&&!bossAI(f,dt)) { f.x=Math.max(10,Math.min(room().w-10,f.x)); continue; }
+      const dx=p.x-f.x, dy=p.y-f.y; f.face=Math.sign(dx)||f.face;
+      if(Math.abs(dx)>E.r+3) f.x+=Math.sign(dx)*E.spd*dt; if(Math.abs(dy)>1.5) f.y+=Math.sign(dy)*E.spd*.6*dt;
+      if(Math.abs(dx)<E.r+5&&Math.abs(dy)<6&&p.z<7&&f.cd<=0){ f.cd=1.3; hurt(E.dmg,f.x); } }
+    for(const s of S.shots){ s.x+=s.vx*dt; s.y+=s.vy*dt; s.life-=dt; if(s.y<DUN.FT||s.y>DUN.FB) s.vy=0;
+      if(s.foe){ if(Math.abs(s.x-p.x)<5*s.big&&Math.abs(s.y-p.y)<5&&p.z<10){ hurt(s.dmg,s.x); s.life=0; S.fx.push({t:'ring',x:s.x,y:s.y,r:7,life:.3,max:.3}); } continue; }
+      for(const f of S.foes){ const r=DUN.ENEMY[f.k].r; if(f.hp>0&&Math.abs(s.x-f.x)<r+2*s.big&&Math.abs(s.y-f.y)<6+r*.3){ hitFoe(f,s.dmg,{frz:s.frz,dir:Math.sign(s.vx)}); s.life=0; S.fx.push({t:'ring',x:s.x,y:s.y,r:6*s.big,life:.3,max:.3,ice:!!s.frz}); break; } } }
+    S.shots=S.shots.filter(s=>s.life>0);
+    S.foes=S.foes.filter(f=>f.hp>0||f.dead>0);
+    if(S.foes.every(f=>f.hp<=0)&&S.wave<room().waves.length-1){ S.wave++; spawnWave(); }
+    if(room().boss&&S.foes.length&&S.foes.every(f=>f.hp<=0)) end(true);
+    else if(S.foes.every(f=>f.hp<=0)&&S.wave>=room().waves.length-1&&!room().boss&&!S.doorShown){ S.doorShown=true; S.banner='→ 다음 방으로!'; S.bannerT=1.6; api.sfx('item'); }
+    if(cleared()&&p.x>room().w&&S.room<DUN.ROOMS.length-1){ S.doorShown=false; enterRoom(S.room+1); }
+    S.cam=Math.max(0,Math.min(room().w-100,p.x-42));
+    S.shake=Math.max(0,S.shake-dt); S.bannerT-=dt; S.fade=Math.max(0,S.fade-dt*2.5); stepFx(dt); }
+  function stepFx(dt){ for(const f of S.fx){ f.life-=dt; if(f.t==='drop'){ f.x+=f.vx*dt; f.vz-=160*dt; f.z=Math.max(0,f.z+f.vz*dt); } if(f.t==='num') f.z+=14*dt; } S.fx=S.fx.filter(f=>f.life>0); }
+  /* ---------- 그리기 ---------- */
+  function drawFoe(c,f,t){ const E=DUN.ENEMY[f.k], r=E.r, x=f.x, y=f.y-f.z;
+    c.save(); if(f.hp<=0){ c.globalAlpha=f.dead/.6; } ell(c,f.x,f.y,r*.95,r*.3,'#2a2a4a33');
+    if(f.hit>0){ c.translate((Math.random()-.5)*1.2,0); }
+    if(f.k==='crate'){ const bob=Math.abs(Math.sin(t*6+f.x))*1.2; c.fillStyle=f.hit>0?'#fff':E.body; c.strokeStyle=E.edge; c.lineWidth=.8;
+      rr(c,x-r,y-r*2-bob,r*2,r*2,1.6); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x-r,y-r-bob); c.lineTo(x+r,y-r-bob); c.moveTo(x,y-r*2-bob); c.lineTo(x,y-bob); c.stroke();
+      c.fillStyle='#e8383f'; c.fillRect(x-r*.25,y-r*2-bob,r*.5,r*2);
+      eyes(c,x+f.face*r*.35,y-r*1.35-bob,r*.18,'#2a1a10'); }
+    else{ const big=f.k==='boss', sq=1+Math.sin(t*(big?3:8)+f.x)*.05;
+      c.fillStyle=f.hit>0?'#ffd2d2':E.body; c.strokeStyle=E.edge; c.lineWidth=big?1.2:.7;
+      if(big){ c.beginPath(); c.ellipse(x,y-r*.9,r,r*.9*sq,0,0,Math.PI*2); c.fill(); c.stroke(); c.beginPath(); c.ellipse(x,y-r*2.25,r*.68,r*.62,0,0,Math.PI*2); c.fill(); c.stroke();
+        c.fillStyle='#e8383f'; c.fillRect(x-r*.7,y-r*1.7,r*1.4,r*.28); c.fillStyle='#3a3f6a'; rr(c,x-r*.5,y-r*3.35,r,r*.55,1); c.fill(); c.fillRect(x-r*.7,y-r*2.85,r*1.4,r*.12);
+        eyes(c,x+f.face*r*.18,y-r*2.35,r*.09,f.act==='windup'?'#e8383f':'#222');
+        c.fillStyle='#ff8a2a'; c.beginPath(); c.moveTo(x+f.face*r*.15,y-r*2.15); c.lineTo(x+f.face*r*.75,y-r*2.05); c.lineTo(x+f.face*r*.15,y-r*1.98); c.fill(); }
+      else{ c.beginPath(); c.ellipse(x,y-r*.95,r*1.05/sq,r*.95*sq,0,0,Math.PI*2); c.fill(); c.stroke(); eyes(c,x+f.face*r*.3,y-r*1.1,r*.16,'#28324e'); } }
+    if(f.frz>0){ c.globalAlpha=.45; c.fillStyle='#8fe3ff'; rr(c,x-r*1.15,y-r*(f.k==='boss'?3.4:2.2),r*2.3,r*(f.k==='boss'?3.4:2.2),1.5); c.fill(); }
+    c.restore();
+    if(f.hp>0&&f.k!=='boss'&&f.hp<f.max){ c.fillStyle='#0005'; c.fillRect(x-r,y-r*2.4-3,r*2,1.4); c.fillStyle='#ff5a6a'; c.fillRect(x-r,y-r*2.4-3,r*2*f.hp/f.max,1.4); } }
+  function eyes(c,x,y,s,col){ c.fillStyle=col; c.beginPath(); c.arc(x-s*1.6,y,s,0,7); c.arc(x+s*1.6,y,s,0,7); c.fill(); }
+  function drawPlayer(c,t){ const p=S.p; ell(c,p.x,p.y,4.5,1.3,'#2a2a4a40');
+    if(p.inv>0&&Math.floor(t*20)%2) return;
+    const lean=p.swing>0?p.face*.15:0; c.save(); c.translate(p.x,p.y-p.z); c.rotate(lean);
+    drawChar(c,0,0,15,ch,p.face>0?1:3,p.walk,p.moving||p.swing>0,t,{tone,shadow:false,skin:0}); c.restore();
+    if(p.swing>0&&A.kind==='burst'&&p.atk>A.cd-.18){ const a=1-(A.cd-p.atk)/.18; c.globalAlpha=Math.max(0,a); ell(c,p.x+p.face*A.range*.55,p.y-p.z-5,A.range*.55,4.5,'#7fd4ffaa'); c.globalAlpha=1; } }
+  function drawBg(c,t){ const R=room(), g=c.createLinearGradient(0,0,0,DUN.FT); g.addColorStop(0,R.sky[0]); g.addColorStop(1,R.sky[1]); c.fillStyle=g; c.fillRect(0,0,100,DUN.FT+1);
+    c.save(); c.translate(-S.cam*.4,0);                                     // 먼 배경(느리게 움직임)
+    for(let i=0;i<8;i++){ const hx=i*34+8, hh=14+((i*37)%11); c.fillStyle=R.boss?'#3a4682':'#ffffff99'; c.beginPath(); c.moveTo(hx-16,DUN.FT); c.lineTo(hx,DUN.FT-hh); c.lineTo(hx+16,DUN.FT); c.fill(); }
+    c.restore();
+    c.fillStyle=R.floor; c.fillRect(0,DUN.FT,100,100-DUN.FT); c.save(); c.translate(-S.cam,0); c.strokeStyle=R.line; c.lineWidth=.5; c.beginPath();
+    for(let x=0;x<=R.w+20;x+=12){ c.moveTo(x,DUN.FT); c.lineTo(x-10,100); } for(const y of [DUN.FT+12,DUN.FT+26]){ c.moveTo(0,y); c.lineTo(R.w+20,y); } c.stroke();
+    if(R.boss) for(let i=0;i<2;i++){ const sx=6+i*88; c.fillStyle='#ffd36b'; circ(c,sx,26,2.4+Math.sin(t*6+i)*.4,'#ffd36b'); c.fillStyle='#6b5a8a'; c.fillRect(sx-.8,28,1.6,DUN.FT-28); }
+    const open=S.foes.every(f=>f.hp<=0)&&S.wave>=R.waves.length-1&&!R.boss;   // 출구 (보스 방은 없음)
+    if(!R.boss){ c.fillStyle=open?'#7be08b':'#8a7a9a'; rr(c,R.w-3,DUN.FT-18,7,DUN.FB-DUN.FT+18,2); c.fill();
+    if(open){ c.fillStyle='#fff'; c.font='bold 7px Jua,sans-serif'; c.textAlign='center'; c.fillText('→',R.w-6+Math.sin(t*6)*1.5,DUN.FT-21); } }
+    c.restore(); }
+  function drawHud(c,t){ const p=S.p;
+    c.fillStyle='#0006'; rr(c,3,3,40,7,2); c.fill(); c.fillStyle=p.hp>30?'#5be07a':'#ff5a6a'; rr(c,4,4,38*p.hp/100,5,1.6); c.fill();
+    c.fillStyle='#fff'; c.font='bold 4px Jua,sans-serif'; c.textAlign='left'; c.fillText('HP '+Math.ceil(p.hp),6,8.3);
+    c.textAlign='right'; c.fillText('점수 '+S.score,97,8.3); c.fillText(Math.floor(S.time)+'초',97,13.5);
+    for(let i=0;i<DUN.ROOMS.length;i++) circ(c,4+i*5,14,1.6,i<S.room?'#7be08b':i===S.room?'#ffd36b':'#ffffff66');
+    if(S.combo>1){ c.textAlign='left'; c.fillStyle='#ffd36b'; c.fillText(S.combo+' 콤보',25,15.5); }
+    const boss=S.foes.find(f=>f.k==='boss'); if(boss){ c.fillStyle='#0007'; rr(c,20,20,60,5,1.5); c.fill(); c.fillStyle='#ff5a6a'; rr(c,20.6,20.6,58.8*boss.hp/boss.max,3.8,1.2); c.fill();
+      c.fillStyle='#fff'; c.textAlign='center'; c.font='bold 3.6px Jua,sans-serif'; c.fillText(DUN.ENEMY.boss.name,50,24); }
+    if(S.bannerT>0){ c.globalAlpha=Math.min(1,S.bannerT*2); c.fillStyle='#fff'; c.strokeStyle='#2b2050'; c.lineWidth=1.2; c.font='bold 8px Jua,sans-serif'; c.textAlign='center';
+      c.strokeText(S.banner,50,38); c.fillText(S.banner,50,38); c.globalAlpha=1; }
+    if(!touch.show){ DUN.SKILL.forEach((s,i)=>{ const x=29+i*15, y=88; c.fillStyle='#2b2050aa'; rr(c,x,y,13,9,1.8); c.fill(); if(p.cds[i]>0){ c.fillStyle='#ff5a6a99'; rr(c,x,y,13*p.cds[i]/s.cd,9,1.8); c.fill(); }
+      c.fillStyle='#fff'; c.textAlign='center'; c.font='bold 4px Jua,sans-serif'; c.fillText(s.key,x+6.5,y+4.2); c.font='2.8px Jua,sans-serif'; c.fillText(s.name,x+6.5,y+7.6); }); }
+    else drawTouch(c); }
+  function drawTouch(c){ const s=touch.stick, ox=s?s.ox:16, oy=s?s.oy:84;
+    c.globalAlpha=.55; circ(c,ox,oy,10,'#ffffff55'); c.strokeStyle='#fff'; c.lineWidth=.6; c.beginPath(); c.arc(ox,oy,10,0,7); c.stroke();
+    let kx=ox, ky=oy; if(s){ const dx=s.x-s.ox, dy=s.y-s.oy, L=Math.hypot(dx,dy)||1, m=Math.min(L,8); kx+=dx/L*m; ky+=dy/L*m; } circ(c,kx,ky,4.4,'#ffffffcc');
+    for(const b of BTN){ const on=[...touch.btn.values()].includes(b), cd=typeof b.id==='number'?S.p.cds[b.id]/DUN.SKILL[b.id].cd:0;
+      circ(c,b.x,b.y,b.r,on?'#ffd36bdd':'#ffffff88'); if(cd>0){ c.fillStyle='#ff5a6a99'; c.beginPath(); c.moveTo(b.x,b.y); c.arc(b.x,b.y,b.r,-Math.PI/2,-Math.PI/2+cd*Math.PI*2); c.fill(); }
+      c.fillStyle='#2b2050'; c.font='bold '+(b.r>7?4:3.4)+'px Jua,sans-serif'; c.textAlign='center'; c.fillText(b.label,b.x,b.y+1.3); }
+    c.globalAlpha=1; }
+  function drawIntro(c){ c.fillStyle='#1d2350dd'; c.fillRect(0,0,100,100); c.fillStyle='#fff'; c.textAlign='center';
+    c.font='bold 9px Jua,sans-serif'; c.fillText('두리 던전',50,24); c.font='4px Jua,sans-serif';
+    const lines=touch.show?['왼쪽 패드로 이동','공격 · 점프 · A/S/D 스킬 버튼']:['← → ↑ ↓ 이동   Z 공격   X 점프','A 물폭탄 · S 얼음풍선 · D 연속풍선'];
+    lines.forEach((l,i)=>c.fillText(l,50,38+i*7));
+    c.fillText(ch?'리리: 물풍선을 멀리 던져요':'두두: 앞쪽에 물풍선을 크게 터뜨려요 (3타째 2배)',50,56);
+    c.fillText('방 3개를 지나 대왕 눈사람을 물리치세요',50,63);
+    c.fillStyle='#ffd36b'; rr(c,32,72,36,11,3); c.fill(); c.fillStyle='#2b2050'; c.font='bold 5px Jua,sans-serif'; c.fillText(touch.show?'눌러서 시작':'Z 또는 눌러서 시작',50,79.2); }
+  /* ---------- 입력 ---------- */
+  function toV(x,y){ return [x*100/B,y*100/B]; }
+  function btnAt(x,y){ return BTN.find(b=>Math.hypot(x-b.x,y-b.y)<b.r+2.5); }
+  const game={ multi:true, get S(){ return S; },
+    reset(){ S={state:'intro',t:0,time:0,score:0,kills:0,combo:0,comboT:0,room:0,wave:0,foes:[],shots:[],fx:[],cam:0,shake:0,fade:0,banner:'',bannerT:0,jumpHeld:false,doorShown:false,
+      p:{x:12,y:75,z:0,vz:0,face:1,hp:100,inv:0,atk:0,swing:0,kx:0,walk:0,moving:false,cds:[0,0,0]}};
+      touch.stick=null; touch.btn.clear(); DKEYS.clear(); DPRESS.clear(); api.setTurn(-1); },   // 차례 개념이 없으므로 '이번 차례' 표시를 끈다
+    begin(){ if(S.state!=='intro') return; S.state='play'; enterRoom(0); },
+    layout(b){ B=b; },
+    update(dt){ if(S.state==='intro'&&DPRESS.has('KeyZ')) game.begin(); else update(dt); DPRESS.clear(); },
+    draw(c,b,t){ c.save(); c.scale(b/100,b/100); if(S.shake>0) c.translate((Math.random()-.5)*1.6,(Math.random()-.5)*1.6);
+      drawBg(c,t); c.save(); c.translate(-S.cam,0);
+      const list=[...S.foes.map(f=>({y:f.y,d:()=>drawFoe(c,f,t)})),...(S.state==='intro'?[]:[{y:S.p.y,d:()=>drawPlayer(c,t)}]),
+        ...S.shots.map(s=>({y:s.y,d:()=>{ ell(c,s.x,s.y,2.2*s.big,.7,'#2a2a4a30'); if(s.foe){ circ(c,s.x,s.y-s.z,2.4*s.big,'#ffffff'); c.strokeStyle='#8fb7da'; c.lineWidth=.4; c.beginPath(); c.arc(s.x,s.y-s.z,2.4*s.big,0,7); c.stroke(); }
+          else if(s.frz) circ(c,s.x,s.y-s.z,2.6*s.big,'#9ff0ff'); else drawBalloon(c,s.x,s.y-s.z-2,6*s.big,t,99,ch); }}))];
+      list.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
+      for(const f of S.fx){ if(f.t==='ring'){ const k=1-f.life/f.max; c.globalAlpha=1-k; c.strokeStyle=f.ice?'#8fe3ff':'#49cbff'; c.lineWidth=1.4; c.beginPath(); c.ellipse(f.x,f.y-2,f.r*(.5+k*.6),f.r*.35*(.5+k*.6),0,0,7); c.stroke(); c.globalAlpha=1; }
+        else if(f.t==='drop') circ(c,f.x,f.y-f.z,1,'#7fd4ff');
+        else if(f.t==='num'){ c.globalAlpha=Math.min(1,f.life*2); c.fillStyle=f.bad?'#ff5a6a':'#fff'; c.strokeStyle='#2b2050'; c.lineWidth=.8; c.font='bold 4.5px Jua,sans-serif'; c.textAlign='center'; c.strokeText(f.v,f.x,f.y-f.z); c.fillText(f.v,f.x,f.y-f.z); c.globalAlpha=1; } }
+      c.restore();
+      if(S.state==='intro') drawIntro(c); else drawHud(c,t);
+      if(S.fade>0){ c.fillStyle=`rgba(20,20,50,${S.fade})`; c.fillRect(0,0,100,100); }
+      c.restore(); },
+    down(x,y,e){ [x,y]=toV(x,y); if(e?.pointerType==='touch'&&!touch.show) touch.show=true;
+      if(S.state==='intro'){ game.begin(); return; } if(S.state!=='play') return;
+      const b=btnAt(x,y); if(touch.show&&b){ touch.btn.set(e?.pointerId??0,b); DPRESS.add(b.key); return; }
+      if(touch.show&&x<50&&y>DUN.FT-10){ touch.stick={id:e?.pointerId??0,ox:x,oy:y,x,y}; return; }
+      if(!touch.show) attack(); },
+    move(x,y,e){ [x,y]=toV(x,y); const id=e?.pointerId??0; if(touch.stick&&touch.stick.id===id){ touch.stick.x=x; touch.stick.y=y; } },
+    up(x,y,e){ const id=e?.pointerId??0; if(touch.stick&&touch.stick.id===id) touch.stick=null; touch.btn.delete(id); },
+    cancel(e){ if(e&&e.pointerId!=null){ game.up(0,0,e); return; } touch.stick=null; touch.btn.clear(); },
+    hint(){ return S.state==='intro'?'혼자서 던전을 탐험해요':touch.show?'패드로 이동 · 버튼으로 공격':'←→↑↓ 이동 · Z 공격 · X 점프 · A/S/D 스킬'; },
+    panel(i){ return i?'응원 중':'HP '+Math.ceil(S.p.hp)+' · '+(S.room+1)+'번째 방'; },
+    destroy(){ DKEYS.clear(); }
+  };
+  return game;
+}
+
 const MINIS={
   omok:{name:'오목',desc:'15×15 · 흑 3·3 금수 · 정확히 다섯 알',make:makeOmok,
     icon(c,w,h){ woodBoard(c,w*0.08,h*0.12,w*0.84,h*0.8,w*0.06); const n=6; c.strokeStyle='rgba(80,45,15,.8)'; c.lineWidth=1.5; c.beginPath();
@@ -2227,7 +2427,8 @@ const MINIS={
       const st=[[1,1,0],[2,2,0],[3,3,0],[2,1,1],[3,2,1],[4,4,0],[1,3,1]]; for(const [a,b,wt] of st) drawStone(c,w*0.16+a*w*0.68/5,h*0.2+b*h*0.64/5,w*0.055,!!wt); } },
   alkkagi:{name:'알까기',desc:'알을 튕겨서 상대 알을 모두 밖으로',make:makeAlkkagi,
     icon(c,w,h){ woodBoard(c,w*0.08,h*0.12,w*0.84,h*0.8,w*0.06); drawStone(c,w*0.3,h*0.68,w*0.075,false); drawStone(c,w*0.66,h*0.36,w*0.075,true); drawStone(c,w*0.78,h*0.22,w*0.075,true);
-      c.strokeStyle='#e8383f'; c.lineWidth=5; c.lineCap='round'; c.beginPath(); c.moveTo(w*0.38,h*0.6); c.lineTo(w*0.56,h*0.44); c.stroke(); } }
+      c.strokeStyle='#e8383f'; c.lineWidth=5; c.lineCap='round'; c.beginPath(); c.moveTo(w*0.38,h*0.6); c.lineTo(w*0.56,h*0.44); c.stroke(); } },
+  dungeon:{name:'두리 던전',desc:'혼자서 방 3개와 보스를 돌파해요 · 시제품',make:makeDungeon,soloOnly:true}
 };
 
 // Mini rooms share the main game's PeerJS transport. The host owns the board and the physics.
@@ -2351,7 +2552,8 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
     for(const id in MINIS){ const M=MINIS[id], d=document.createElement('button'); d.className='mcard'; d.dataset.id=id;
       const cv=document.createElement('div'); cv.className='miniArt';
       const b=document.createElement('b'); b.textContent=M.name; const sp=document.createElement('span'); sp.textContent=M.desc;
-      d.append(cv,b,sp); d.onclick=()=>{ AU.play('click'); ov('miniPop',false); if($('mRemote').getAttribute('aria-pressed')==='true') miniRoom.menu(id); else this.start(id); }; el.appendChild(d); }
+      if(M.soloOnly) d.classList.toggle('off',$('mSolo').getAttribute('aria-pressed')!=='true');
+      d.append(cv,b,sp); d.onclick=()=>{ AU.play('click'); if(M.soloOnly&&$('mSolo').getAttribute('aria-pressed')!=='true'){ toast(M.name+'은 지금 혼자 하기로만 할 수 있어요',1800); return; } ov('miniPop',false); if($('mRemote').getAttribute('aria-pressed')==='true') miniRoom.menu(id); else this.start(id); }; el.appendChild(d); }
     ov('miniPop',true); },
   start(id){ clearTimeout(this.resultTimer); this.solo=!miniRoom.active && $('mSolo').getAttribute('aria-pressed')==='true';
     $('mini').dataset.game=id;
@@ -2367,16 +2569,16 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
     $('rulesBtn').hidden=id!=='omok';
     this.id=id; const M=MINIS[id]; this.res=null;
     this.flip=id==='alkkagi'&&guest; // 알까기: 내 알이 항상 아래쪽
-    const api={ flip:()=>this.flip, setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:w=>this.finish(w), sfx:n=>AU.play(n), players:this.players };
+    const api={ flip:()=>this.flip, setTurn:p=>{ this.turn=p; this.botAt=this.solo&&p===1?performance.now()+560:0; this.syncTurn(); }, finish:(w,msg)=>this.finish(w,msg), sfx:n=>AU.play(n), players:this.players };
     try{ if(!(history.state&&history.state.ov)) history.pushState({ov:1},''); }catch(e){}
-    $('mP0').querySelector('i').textContent='흑 · 선공'; $('mP1').querySelector('i').textContent='백 · 후공'; this.g=M.make(api); $('mTitle').textContent=M.name; $('mRes').classList.remove('on'); show('mini'); this.layout(); this.g.reset(); this.faces(); this.syncTurn(); },
-  exit(){ this.flip=false; miniRoom.close(); clearTimeout(this.resultTimer); this.botAt=0; this.id=null; this.g=null; $('mRes').classList.remove('on'); show('lobby'); updLobby(); },
+    $('mP0').querySelector('i').textContent='흑 · 선공'; $('mP1').querySelector('i').textContent='백 · 후공'; this.g?.destroy?.(); this.g=M.make(api); $('mTitle').textContent=M.name; $('mRes').classList.remove('on'); show('mini'); this.layout(); this.g.reset(); this.faces(); this.syncTurn(); },
+  exit(){ this.g?.destroy?.(); this.flip=false; miniRoom.close(); clearTimeout(this.resultTimer); this.botAt=0; this.id=null; this.g=null; $('mRes').classList.remove('on'); show('lobby'); updLobby(); },
   restart(){ clearTimeout(this.resultTimer); if(!this.g) return; $('mRes').classList.remove('on'); this.res=null; this.g.reset(); this.faces(); this.syncTurn(); },
   faces(ex){ for(let p=0;p<2;p++){ const cv=$('mF'+p); const e=ex?ex[p]:'smile'; drawFaceCanvas(cv,this.players[p].ch,e,false,this.players[p].tone); } },
   syncTurn(){ for(let p=0;p<2;p++) $('mP'+p).classList.toggle('on',this.res==null&&this.turn===p); },
-  finish(w){ remember(MINIS[this.id].name,w<0?'무승부':this.players[w].ch?'리리 승리':'두두 승리'); this.res=w; this.syncTurn(); AU.play(w<0?'draw':'win');
-    this.faces(w<0?['surprise','surprise']:[w===0?'laugh':'cry',w===1?'laugh':'cry']);
-    this.resultTimer=setTimeout(()=>{ if(this.res==null) return; const r=$('mRes'); $('mResT').textContent=w<0?'무승부!':this.players[w].name+' 승리!';
+  finish(w,msg){ remember(MINIS[this.id].name,msg?(w<0?'실패':'클리어'):w<0?'무승부':this.players[w].ch?'리리 승리':'두두 승리'); this.res=w; this.syncTurn(); AU.play(w<0?'draw':'win');
+    this.faces(msg?(w<0?['cry','cry']:['laugh','laugh']):w<0?['surprise','surprise']:[w===0?'laugh':'cry',w===1?'laugh':'cry']);
+    this.resultTimer=setTimeout(()=>{ if(this.res==null) return; const r=$('mRes'); $('mResT').textContent=msg||(w<0?'무승부!':this.players[w].name+' 승리!');
       drawFaceCanvas($('mResF'),w<0?0:this.players[w].ch,w<0?'surprise':'laugh',false,w<0?0:this.players[w].tone); r.classList.add('on'); },700); },
   layout(){ if(!isOn('mini')&&!this.id) return; const {side,gap,board:B}=miniFit(W,H,SAFE); $('mini').style.setProperty('--mini-side',side+'px'); $('mini').style.setProperty('--mini-gap',gap+'px'); this.B=B;
     const cv=$('mcv'), d=Math.min(2,window.devicePixelRatio||1); cv.width=Math.round(B*d); cv.height=Math.round(B*d); cv.style.width=cv.style.height=B+'px';
@@ -2393,6 +2595,7 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
       const label=miniRoom.vote===miniRoom.round?'요청 취소':miniRoom.peerVote===miniRoom.round?'재대국 수락':'재대국 요청';
       for(const id of ['mRe','mRe2']) if($(id).textContent!==label) $(id).textContent=label;
     }else{for(const id of ['mRe','mRe2']) if($(id).textContent!=='다시하기') $(id).textContent='다시하기';}
+    if(this.g.panel) for(let i=0;i<2;i++){ const el=$('mP'+i).querySelector('i'), s=this.g.panel(i); if(el.textContent!==s) el.textContent=s; }
     if(this.g.counts){
       this.g.counts().forEach((n,i)=>{const el=$('mP'+i).querySelector('i'); const s=(i?'백':'흑')+' · '+n+'알'; if(el.textContent!==s) el.textContent=s;});
     }
@@ -2400,14 +2603,16 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
   pt(e){ const r=$('mcv').getBoundingClientRect(), x=(e.clientX-r.left)*this.B/r.width, y=(e.clientY-r.top)*this.B/r.height; return this.flip?[this.B-x,this.B-y]:[x,y]; }
 };
 { const cv=$('mcv');
-  cv.addEventListener('pointerdown',e=>{ if(!MINI.g || !miniRoom.canPlay() || !e.isPrimary || (MINI.solo&&MINI.turn===1)) return; e.preventDefault(); AU.init(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} const [x,y]=MINI.pt(e); MINI.g.down(x,y,e); });
-  cv.addEventListener('pointermove',e=>{ if(!MINI.g || !miniRoom.canPlay() || !e.isPrimary || (MINI.solo&&MINI.turn===1)) return; const [x,y]=MINI.pt(e); MINI.g.move(x,y,e); });
-  const up=e=>{ if(!MINI.g || !miniRoom.canPlay() || !e.isPrimary || (MINI.solo&&MINI.turn===1)) return; const [x,y]=MINI.pt(e); MINI.g.up(x,y,e); };
-  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',()=>MINI.g?.cancel?.()); cv.addEventListener('lostpointercapture',()=>MINI.g?.cancel?.()); window.addEventListener('blur',()=>MINI.g?.cancel?.());
+  const prim=e=>e.isPrimary||MINI.g?.multi;
+  cv.addEventListener('pointerdown',e=>{ if(!MINI.g || !miniRoom.canPlay() || !prim(e) || (MINI.solo&&MINI.turn===1)) return; e.preventDefault(); AU.init(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} const [x,y]=MINI.pt(e); MINI.g.down(x,y,e); });
+  cv.addEventListener('pointermove',e=>{ if(!MINI.g || !miniRoom.canPlay() || !prim(e) || (MINI.solo&&MINI.turn===1)) return; const [x,y]=MINI.pt(e); MINI.g.move(x,y,e); });
+  const up=e=>{ if(!MINI.g || !miniRoom.canPlay() || !prim(e) || (MINI.solo&&MINI.turn===1)) return; const [x,y]=MINI.pt(e); MINI.g.up(x,y,e); };
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',e=>MINI.g?.cancel?.(e)); cv.addEventListener('lostpointercapture',e=>MINI.g?.cancel?.(e)); window.addEventListener('blur',()=>MINI.g?.cancel?.());
   for(const btn of [$('mSolo'),$('mDuo'),$('mRemote')]) btn.onclick=()=>{
     for(const el of [$('mSolo'),$('mDuo'),$('mRemote')]) el.setAttribute('aria-pressed',String(btn===el));
     $('mModeHint').textContent=btn.id==='mSolo'?'AI와 대결해요':btn.id==='mRemote'?'게임을 골라 초대방을 열어요':'한 기기에서 번갈아 대결해요';
     $('cardBalloon')?.classList.toggle('off',btn.id==='mDuo');
+    for(const id in MINIS) if(MINIS[id].soloOnly) document.querySelector('#miniCards [data-id='+id+']')?.classList.toggle('off',btn.id!=='mSolo');
   };
   $('mRe').onclick=$('mRe2').onclick=()=>{ AU.play('click'); miniRoom.again(); };
   $('mBack').onclick=$('mBack2').onclick=()=>{ AU.play('click'); MINI.exit(); };
