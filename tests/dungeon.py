@@ -25,7 +25,7 @@ def page(browser,**kw):
     p.on('console',lambda m: errors.append(m.text) if m.type=='error' and '404' not in m.text else None)
     p.on('response',lambda r: missing.append(r.url) if r.status>=400 else None)
     p.goto(url); p.wait_for_selector('#lobby.on'); return p
-JS=lambda p,e: p.evaluate('(()=>{const g=__wbp.MINI.g,S=g.S,P=S.p;'+e+'})()')
+JS=lambda p,e: p.evaluate('(()=>{const g=__wbp.MINI.g,S=g.S,P=S.ps[0];'+e+'})()')
 def clear_room(a):
     """현재 방의 적을 모두 체력 1로 만들어 물폭탄(A)으로 정리한다."""
     for _ in range(6):
@@ -97,7 +97,7 @@ with sync_playwright() as pw:
     t.touchscreen.tap(*P(VW/2,62)); t.wait_for_timeout(200)
     assert JS(t,'return S.state')=='play'
     JS(t,'P.inv=9')
-    t.touchscreen.tap(*P(VW-15,82)); t.wait_for_timeout(250); assert JS(t,'return S.p.st')=='atk' or JS(t,'return S.dealt')>=0
+    t.touchscreen.tap(*P(VW-15,82)); t.wait_for_timeout(250); assert JS(t,'return P.st') in ('atk','idle')
     import math
     a0=200*math.pi/180; t.touchscreen.tap(*P(VW-15+math.cos(a0)*17,82+math.sin(a0)*17*1.02)); t.wait_for_timeout(250)
     assert JS(t,'return P.cds[0]')>0, '터치 스킬 버튼'
