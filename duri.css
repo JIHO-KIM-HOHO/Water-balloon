@@ -111,3 +111,9 @@
 #lobbyBody::after{right:10%;top:9%;width:8%;height:15%;animation-delay:-1s}
 @keyframes amber{from{opacity:.12}to{opacity:.9}}
 @media(prefers-reduced-motion:reduce){#lobbyBody::after,#lobbyBody::before{animation:none}}
+#miniPop [data-id=dungeon] .miniArt{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a5a9c'/%3E%3Cstop offset='1' stop-color='%239aa9dc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='160' height='100' fill='url(%23s)'/%3E%3Cpath d='M0 58 30 34 60 58 95 30 130 58 160 40V58Z' fill='%233a4682'/%3E%3Crect y='58' width='160' height='42' fill='%23dbe4f6'/%3E%3Cellipse cx='118' cy='70' rx='18' ry='16' fill='%23fff' stroke='%236f97c4' stroke-width='2'/%3E%3Cellipse cx='118' cy='46' rx='12' ry='11' fill='%23fff' stroke='%236f97c4' stroke-width='2'/%3E%3Crect x='108' y='29' width='20' height='9' rx='2' fill='%233a3f6a'/%3E%3Ccircle cx='114' cy='45' r='1.8'/%3E%3Ccircle cx='121' cy='45' r='1.8'/%3E%3Ccircle cx='48' cy='68' r='11' fill='%2349cbff' stroke='%23086de2' stroke-width='2'/%3E%3Ccircle cx='44' cy='64' r='3' fill='%23fff' opacity='.8'/%3E%3Cpath d='M62 68h28' stroke='%23fff' stroke-width='3' stroke-dasharray='4 4' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+/* 화면 전체를 쓰는 미니게임(두리 던전) */
+#mini.wide{padding:0;gap:0}
+#mini.wide .mcol{display:none}
+#mini.wide::before{display:none}
+#mini.wide #mcv{position:fixed;left:0;top:0;border-radius:0;box-shadow:none;touch-action:none}
