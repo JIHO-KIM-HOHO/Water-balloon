@@ -1,0 +1,113 @@
+/* DURI · common controls and safe-area aware cabin */
+:root{--cream:linear-gradient(#fffdf3,#fff1cb 68%,#ffd68a);--cherry:linear-gradient(#ff6e76,#ee1733 53%,#be0b27);--gold:inset 0 0 0 2px #fff6cb,inset 0 -5px 8px #b453172c,0 3px #92441a,0 5px 9px #42101565}
+#lobby{background:#55261d url(assets/duri/cabin.webp) center/100% 100% no-repeat}
+#lobbyBody{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#brand,#couple,#mainNav{position:absolute;left:50%;transform:translateX(-50%)}
+#brand{top:5%;height:23%;filter:drop-shadow(0 4px 4px #08104c85)}
+#couple{top:26%;height:46%;aspect-ratio:820/460;background:none;border:0;cursor:pointer;padding:0}
+#duet{height:100%;width:100%;filter:drop-shadow(0 4px 3px #55140057)}
+#mainNav,#quick,#xBadge{display:flex;align-items:center;gap:1.6vh}
+#mainNav{bottom:6%;width:min(92%,138vh);justify-content:center}
+.pearl,#miniPop .miniModes button,#album button,.panel .btn,#mini .mcol .btn,#mRes .btn,#settings #bSetClose{
+ background:var(--cream);border:2px solid #efa435;box-shadow:var(--gold);color:#552911;border-radius:99px;text-shadow:0 1px white;cursor:pointer;font-family:inherit;font-weight:700}
+.pearl:active,#album button:active{transform:translateY(2px)}
+.pearl{font-size:clamp(16px,5.2vh,46px);height:max(44px,13vh);white-space:nowrap;padding:0 1.4vh}
+#mainNav .pearl{width:25%}
+#mainNav #bGame,.panel #wardDone,.panel #bCreate,.panel #mrHost,.panel #bPStart,#miniPop .miniModes button[aria-pressed=true],#settings #bSetClose,#room #bStart:not(:disabled){background:var(--cherry);color:white;text-shadow:0 2px 2px #870624}
+#mainNav #bGame{width:42%;height:max(50px,16vh);font-size:clamp(20px,6.4vh,58px)}
+#quick,#xBadge{position:absolute;top:4%;z-index:1}
+#xBadge{left:3%;gap:1vh;padding-right:2vh}
+#xBadge img{height:82%;border-radius:50%}
+#quick{right:3%;gap:1vh}
+#quick button,#xBadge{height:max(44px,10vh);font-size:clamp(16px,4vh,38px)}
+#quick button{width:max(44px,10vh);padding:0;position:relative}
+#quick button.off:before{content:'';position:absolute;inset:47% 12%;background:#c31a32;transform:rotate(-46deg)}
+#snow{clip-path:inset(0 25% 49% round 15%)}
+#room,#mini,#loading{background:linear-gradient(#160a237a,#180a2466),url(assets/duri/cabin.webp) center/cover}
+.panel,#miniPop .panel,#mRes .panel{background:linear-gradient(145deg,#fffdf5,#ffebc9);border:4px solid #cc7629;box-shadow:inset 0 0 0 3px #ffda80,0 5px 0 #75300f,0 10px 36px #21061470;border-radius:28px}
+.panel:before{display:none}
+.panel .ptitle{color:#54270e;text-shadow:0 2px white;font-weight:800}
+.panel .x{right:5px;top:5px;z-index:3;background:var(--cream);color:#652b13;border:2px solid #ecab42;box-shadow:var(--gold);text-shadow:none}
+#miniPop .miniModes{background:none;gap:1.4vh;margin-bottom:1vh}
+#miniPop .miniModes button{font-size:clamp(13px,3.8vh,21px);padding:4px 2.5vh}
+#miniPop .miniArt{background:center/cover;height:min(27vh,184px)}
+#miniPop [data-id=balloon] .miniArt{background-image:url(assets/duri/game-0.webp)}
+#miniPop [data-id=omok] .miniArt{background-image:url(assets/duri/game-1.webp)}
+#miniPop [data-id=alkkagi] .miniArt{background-image:url(assets/duri/game-2.webp)}
+#miniPop .mcard{background:var(--cream);border:2px solid #e7aa4a;width:min(44vh,25vw,260px)}
+#miniPop .mcard span{display:none}
+#miniPop .mcard b{font-weight:bold}
+.panel .pin>*{flex-shrink:0}
+#room .pin{gap:1vh!important}
+#room .panel{padding:2vh 2vw}
+#room #rCode{font-size:clamp(25px,7vh,48px);color:#64311b;text-shadow:none;letter-spacing:2px}
+#room .row{gap:1.5vw!important}
+#room .slot{width:min(19vh,100px)}
+#room #bStart:disabled{background:#918984;color:white;opacity:1}
+#mapsP .card img{width:min(34vw,55vh);height:30vh}
+.card{font-family:inherit}
+#customPop .panel{padding:2.7vh 3vw}
+#customPop .pin{gap:1vh!important;max-height:85dvh}
+.ward-fields{gap:1vh}
+.ward-fields .inp{padding:5px 10px;height:clamp(32px,8vh,44px);font-size:clamp(14px,3.5vh,18px);width:100%}
+#skinChoice{touch-action:auto}
+#wardDone{margin:2px 0 6px}
+#album{display:flex;gap:1vw;padding:1vh}
+#album button{border-radius:20px;padding:1vh}
+#album img{width:min(23vw,33vh);height:21vh;object-fit:contain}
+#historyList{width:90%;max-height:23vh;overflow:auto;touch-action:pan-y;text-align:center;font-size:clamp(14px,4vh,20px);line-height:1.7}
+#historyList div+div{border-top:1px solid #cc8c583d}
+#usPop .btn{margin:4px 0 8px}
+#settings #bSetClose{position:sticky;bottom:6px;z-index:1;width:156px}
+#settings .set{padding-top:3px}
+#mini .mp{background:var(--cream);border-color:#ffbd55;box-shadow:0 3px #88411c}
+#mini .mp.on{border-color:#ff3751}
+#mini #mcv{border-radius:4%;box-shadow:0 5px 18px #19080b88}
+#result.on{background:#180d2ab8}
+@media(max-height:400px){
+ .panel,#miniPop .panel{padding:12px 16px}
+ #miniPop .miniArt{height:22vh}
+ #miniPop .pin{gap:5px!important}
+ #customPop .chc{width:24vh}
+ .ward-fields{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px}
+ #wardDone,#swatches,.colorLabel{grid-column:1/-1}
+ #room .card img{height:11vh}
+ #room .card .mt{display:none}
+ #room .slot{width:15vh}
+ #room .pin{max-height:70dvh}
+}
+@font-face{font-family:Jua;src:url(assets/vendor/jua.woff2) format('woff2');font-display:swap}
+#lobby svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+#lobby #bCustom svg{width:1em;height:1em;vertical-align:-.1em}
+#quick button{display:grid;place-items:center}
+#lobby .pearl,.panel .ptitle,.panel .btn,.mcard b,#miniPop .miniModes button,#mini .mcol .btn{font-weight:400}
+#settings .pin{overflow:hidden;gap:1vh!important;max-height:84dvh}
+#settings .pin .set{flex:1 1 auto;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0;padding:5px}
+#settings #bSetClose{position:static;margin:3px auto 6px}
+#settings .set>*{touch-action:pan-y}
+#room .slot.empty canvas{border:2px dashed #d5995d;background:#ffe3ad88!important}
+#room .slot.empty{opacity:.85}
+#room .nm{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#room .ptitle:after,#room .ptitle:before{display:none}
+#room .card{font-size:clamp(12px,3.7vh,17px)}
+#onlinePop .x,#practicePop .x{left:6px;right:auto}
+#bCreate,#mrHost{min-width:58%;font-size:clamp(20px,5.4vh,30px)}
+#mrCode,#joinCode{height:48px;font-size:20px;letter-spacing:.2em;text-align:center;width:175px}
+#mrCode::placeholder,#joinCode::placeholder{letter-spacing:0}
+#joyBase:not(.dpad){border:2px solid #fff8;background:radial-gradient(#422f6377,#1322408c);box-shadow:inset 0 0 0 5px #ffffff24,0 2px 7px #1b174738}
+#joyKnob{background:radial-gradient(circle at 32% 23%,#fff,#9cdeff 25%,#459ad6 74%,#32659e);border:2px solid white}
+.pc{background:linear-gradient(#343459eb,#1d2041e8);border:2px solid #ffdc94;box-shadow:0 2px 4px #11062b4f}
+#mini .mp canvas{background-image:none}
+#miniPop .mcard .miniArt{background-size:100% 100%;height:min(30vh,19vw,190px)}
+#miniPop .pin{gap:1.4vh!important}
+#miniPop .mcard b{font-size:clamp(15px,5vh,28px);margin-top:1vh}
+#miniPop .miniModes button{min-height:40px}
+@media(max-height:380px){#miniPop .mcard .miniArt{height:24vh}#miniPop .pin{gap:1vh!important}}
+#lobby #mainNav svg{width:1em;height:1em;vertical-align:-.12em}
+#room .slot.empty{position:relative}
+#room .slot.empty::after{content:'···';position:absolute;top:20%;left:0;width:100%;font-size:5vh;color:#a97343}
+#lobbyBody::before,#lobbyBody::after{content:'';position:absolute;pointer-events:none;border-radius:50%;background:radial-gradient(#ffb44066,transparent 70%);animation:amber 2.8s infinite alternate ease-in-out}
+#lobbyBody::before{left:1%;top:41%;width:20%;height:29%}
+#lobbyBody::after{right:10%;top:9%;width:8%;height:15%;animation-delay:-1s}
+@keyframes amber{from{opacity:.12}to{opacity:.9}}
+@media(prefers-reduced-motion:reduce){#lobbyBody::after,#lobbyBody::before{animation:none}}
