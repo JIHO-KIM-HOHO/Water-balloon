@@ -1639,7 +1639,8 @@ function botInput(G,k,dt){
 }
 
 /* ============================== 네트워크 ============================== */
-const NET={lobby:null,sub:null,role:null,code:'',opp:null,lastSend:0,unsubs:[],lastSnap:null,ready:false,gone:0,lastB:0,lastN:0,inB:0,inN:0};
+const NET={lobby:null,sub:null,role:null,code:'',opp:null,lastSend:0,unsubs:[],lastSnap:null,ready:false,gone:0,lastB:0,lastN:0,inB:0,inN:0,fix:0,fixSeen:0,snapAt:0,wait:false};
+const SNAP_STALL=700; // ms: 이 시간 동안 방장 화면 정보가 없으면 참가자 조작을 잠시 멈춤
 function netAvailable(){ return !!NET.lobby; }
 /* ----- 온라인 연결: Claude 안에서는 room, 크롬 등 일반 브라우저에서는 P2P(WebRTC, PeerJS) ----- */
 const PEER_PREFIX='wbp26-waterballoon-';
@@ -1942,7 +1943,7 @@ function snapOf(G){
   const fl=[]; for(let i=0;i<N;i++) if(G.flameT[i]>0) fl.push(i,G.flameK[i]);
   const p=G.players.map(q=>[Math.round(q.x*100),Math.round(q.y*100),q.dir,q.mv?1:0,q.st,Math.round(q.trapT*10),q.inv>0?1:0,q.bub,q.pow,q.spd,q.ndl,q.ch,q.sh|0]);
   const ev=G.ev.filter(e=>G.clock-e.at<2).slice(-24).map(e=>[e.id,e.k,e.a,e.b]);
-  return {r:G.r,ph:G.phase==='count'?0:G.phase==='play'?1:2,cd:Math.round(G.cd*10),t:Math.round(G.time*10),m:G.mapId,g:G.grid.join(''),it,bl,fl,p,ev,w:G.winner==null?-2:G.winner,gp:NET.opp,nm:names,tones:matchTones,mw:match.w,rd:match.rd,mo:match.over?1:0};
+  return {r:G.r,ph:G.phase==='count'?0:G.phase==='play'?1:2,cd:Math.round(G.cd*10),t:Math.round(G.time*10),m:G.mapId,g:G.grid.join(''),it,bl,fl,p,ev,w:G.winner==null?-2:G.winner,gp:NET.opp,nm:names,tones:matchTones,mw:match.w,rd:match.rd,mo:match.over?1:0,gf:NET.fix};
 }
 function sendSnap(force){ const now=performance.now(); if(!force&&now-NET.lastSend<33) return; NET.lastSend=now; pres({s:snapOf(G),m:G.mapId}); }
 function hostGuestInput(){
@@ -1952,11 +1953,15 @@ function hostGuestInput(){
   const I=g.presence&&g.presence.in; if(!I||I.r!==G.r) return out;
   const p=G.players[1];
   if(G.phase==='play'&&p.st!==2){
+    // 위치를 거절하면 보정 번호(fix)를 올려 참가자를 방장 기준 위치로 되돌림.
+    // 참가자가 새 번호를 확인하기 전에 보낸 위치는 무시 (번호가 없는 이전 버전은 그대로 받음)
+    const stale=I.f!=null&&(I.f|0)!==NET.fix;
     const nx=Number(I.x)/100, ny=Number(I.y)/100;
-    if(isFinite(nx)&&isFinite(ny)){ const cx=Math.floor(nx), cy=Math.floor(ny);
-      if(cx>=0&&cy>=0&&cx<COLS&&cy<ROWS){ const c=G.grid[cy*COLS+cx];
-        if(!(isSolid(c)||isBreak(c))&&Math.hypot(nx-p.x,ny-p.y)<3){ p.x=nx; p.y=ny; } } }
-    p.dir=clamp(I.d|0,0,3); p.mv=!!I.mv;
+    if(!stale&&isFinite(nx)&&isFinite(ny)){ const cx=Math.floor(nx), cy=Math.floor(ny);
+      const c=cx>=0&&cy>=0&&cx<COLS&&cy<ROWS?G.grid[cy*COLS+cx]:null;
+      if(c!=null&&!(isSolid(c)||isBreak(c))&&Math.hypot(nx-p.x,ny-p.y)<3){ p.x=nx; p.y=ny; }
+      else NET.fix++; }
+    p.dir=clamp(I.d|0,0,3); p.mv=!stale&&!!I.mv;
   }
   const b=I.b|0, n=I.n|0;
   if(b>NET.lastB){ out.place=true; NET.lastB=b; } if(n>NET.lastN){ out.needle=true; NET.lastN=n; }
@@ -1969,7 +1974,7 @@ function guestTick(){
   if(!h) return 'nohost';
   const s=h.presence.s;
   if(!s){ if(mode==='guest'){ leaveGame('room'); refreshRoom(); toast('방장이 대기실로 돌아갔어요'); } return 'wait'; }
-  if(s===NET.lastSnap) return 'same'; NET.lastSnap=s;
+  if(s===NET.lastSnap) return 'same'; NET.lastSnap=s; NET.snapAt=performance.now();
   const me=myPeer(); if(s.gp&&me&&s.gp!==me) return 'full';
   applySnap(s); return 'ok';
 }
@@ -1981,7 +1986,7 @@ function applySnap(s){
     G={mapId:s.m,grid:String(s.g).split(''),items:new Uint8Array(N),balloons:[],bmap:new Uint8Array(N),flameT:new Float32Array(N),flameK:new Int8Array(N),reveal:[],brkNow:new Set(),
        players:[0,1].map(k=>{ const a=s.p[k]; return {x:a[0]/100,y:a[1]/100,rx:a[0]/100,ry:a[1]/100,dir:a[2],mv:false,walk:0,ch:clamp(a[11]|0,0,CHARS.length-1),spd:a[9],bub:a[7],pow:a[8],ndl:a[10],sh:a[12]|0,st:a[4],trapT:a[5]/10,inv:0,pd:-1,pdt:9}; }),
        time:s.t/10,phase:'count',cd:s.cd/10,winner:null,r:s.r,ev:[],clock:0};
-    NET.inB=0; NET.inN=0; scoredR=null;
+    NET.inB=0; NET.inN=0; NET.fixSeen=s.gf|0; NET.wait=false; scoredR=null;
     if(Array.isArray(s.ev)) lastEv=Math.max(0,...s.ev.map(e=>e[0]).filter(x=>typeof x==='number'));
     if(mode!=='guest') enterGame('guest'); else { resultShown=false; ov('result',false); lastCd=99; BGM.start(G.mapId); }
   }
@@ -1995,11 +2000,15 @@ function applySnap(s){
   G.phase=s.ph===0?'count':s.ph===1?'play':'end'; G.cd=s.cd/10; G.time=s.t/10; G.winner=s.w===-2?null:s.w;
   const h=G.players[0], a=s.p[0]; h.x=a[0]/100; h.y=a[1]/100; h.dir=a[2]; h.mv=!!a[3]; h.st=a[4]; h.trapT=a[5]/10; h.inv=a[6]; h.bub=a[7]; h.pow=a[8]; h.spd=a[9]; h.ndl=a[10]; h.sh=a[12]|0; h.ch=clamp(a[11]|0,0,CHARS.length-1);
   const m=G.players[1], b=s.p[1]; m.st=b[4]; m.trapT=b[5]/10; m.inv=b[6]; m.bub=b[7]; m.pow=b[8]; m.spd=b[9]; m.ndl=b[10]; m.sh=b[12]|0; m.ch=clamp(b[11]|0,0,CHARS.length-1);
-  if(m.st===2||G.phase==='count'){ m.x=b[0]/100; m.y=b[1]/100; }
+  const fixed=(s.gf|0)!==NET.fixSeen; NET.fixSeen=s.gf|0;
+  if(fixed||m.st===2||G.phase==='count'){ m.x=b[0]/100; m.y=b[1]/100; }
   for(const e of (s.ev||[])){ if(e[0]>lastEv){ lastEv=e[0]; fx(e[1],e[2],e[3]); } }
 }
 function guestLocal(dt){
   const p=G.players[1], h=G.players[0];
+  // 방장 화면이 숨겨지거나 통신이 끊기면 혼자 움직이지 않고 기다림
+  NET.wait=G.phase!=='end'&&performance.now()-NET.snapAt>SNAP_STALL;
+  if(NET.wait){ p.mv=h.mv=false; p.walk=h.walk=0; IN.place=IN.needle=false; return; }
   p.walk=p.mv?p.walk+dt*speedOf(p)*0.9:0; h.walk=h.mv?h.walk+dt*speedOf(h)*0.9:0;
   p.pdt+=dt;
   if(G.phase==='play'&&p.st!==2&&IN.dir>=0){ const sp=p.st===1?TRAP_SPD:speedOf(p); p.mv=driveMove(G,p,IN.dir,IN.dir2,sp*dt,1); } else p.mv=false;
@@ -2007,7 +2016,7 @@ function guestLocal(dt){
   if(IN.place){ if(G.phase==='play'&&p.st===0) NET.inB++; IN.place=false; }
   if(IN.needle){ if(p.st===1&&p.ndl>0) NET.inN++; IN.needle=false; }
   const now=performance.now(); if(now-NET.lastSend>=33){ NET.lastSend=now;
-    pres({in:{x:Math.round(p.x*100),y:Math.round(p.y*100),d:p.dir,mv:p.mv?1:0,b:NET.inB,n:NET.inN,r:G.r}}); }
+    pres({in:{x:Math.round(p.x*100),y:Math.round(p.y*100),d:p.dir,mv:p.mv?1:0,b:NET.inB,n:NET.inN,r:G.r,f:NET.fixSeen}}); }
 }
 
 /* ----- 효과 ----- */
@@ -2191,6 +2200,7 @@ function render(t,dt){
     drawBigText(c,txt,W/2,H/2+TS*0.3,TS*(2.4+f*1.1),n>=1?'#ffffff':'#ffe04a',1); }
   else if(G.phase==='play'&&lastCd>0){ lastCd=0; AU.play('go'); }
   else if(G.phase==='play'&&G.time>ROUND_TIME-0.7){ drawBigText(c,'GO!',W/2,H/2,TS*3.2,'#ffe04a',clamp((G.time-(ROUND_TIME-0.7))/0.7,0,1)); }
+  if(mode==='guest'&&NET.wait&&G.phase!=='end') drawBigText(c,'방장을 기다리는 중…',W/2,H/2+TS*2.8,TS*0.8,'#ffe04a',1);
 }
 
 /* ============================== 메인 루프 ============================== */
@@ -2751,8 +2761,10 @@ const miniRoom={
     if(role==='guest'&&!/^\d{4}$/.test($('mrCode').value.trim())){
       $('mrStatus').textContent='숫자 4자리 방 코드를 입력하세요.'; return;
     }
-    if(!this.game&&role==='guest'&&Number($('mrCode').value)<5000){
-      const code=$('mrCode').value;ov('mrPop',false);ov('onlinePop',true);$('joinCode').value=code;$('bJoin').click();return;
+    // 5000 미만은 대전 방 코드: 어느 초대방에서 입력해도 대전 참가로 넘김
+    if(role==='guest'&&Number($('mrCode').value)<5000){
+      if(!netAvailable()){ $('mrStatus').textContent='온라인 연결을 준비하지 못했어요. 새로고침 후 다시 시도하세요.'; return; }
+      const code=$('mrCode').value.trim();ov('mrPop',false);FS.enter();ov('onlinePop',true);$('joinCode').value=code;$('bJoin').click();return;
     }
     this.close(); const attempt=this.pending; this.role=role;
     this.code=role==='host'?String(5000+crypto.getRandomValues(new Uint32Array(1))[0]%5000):$('mrCode').value.trim();
@@ -2925,7 +2937,10 @@ $('bCreate').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; if
   if(attempt!==battleAttempt)return;if(made){ov('onlinePop',false);openRoom();}else toast('방을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해주세요'); };
 $('joinCode').addEventListener('input',e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,4); });
 $('bJoin').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; const code=$('joinCode').value.trim(); if(!/^\d{4}$/.test(code)){ toast('방 코드 4자리를 입력해 주세요'); return; }
-  if(battleBusy)return;const attempt=++battleAttempt;const b=$('bJoin');battleLock(true);b.textContent='찾는 중…';
+  if(battleBusy)return;
+  // 5000 이상은 미니게임 방 코드: 미니게임 참가로 넘김
+  if(Number(code)>=5000){ ov('onlinePop',false); miniRoom.menu(null); $('mrCode').value=code; miniRoom.connect('guest'); return; }
+  const attempt=++battleAttempt;const b=$('bJoin');battleLock(true);b.textContent='찾는 중…';
   try{ await netJoin(code,'guest',attempt); let found=false; const p2p=NET.sub&&NET.sub.kind==='p2p';
     for(let k=0;k<(p2p?80:30);k++){ await new Promise(r=>setTimeout(r,150)); battleCheck(attempt); if(NET.sub&&(NET.sub.full||NET.sub.noHost)) break; if(peersOf('host').length){ found=true; break; } }
     if(NET.sub&&NET.sub.full){ await netLeave(); toast('방이 꽉 찼어요'); }
