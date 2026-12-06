@@ -829,7 +829,7 @@ const duri='assets/duri/', cache=new Map(), tinted=new Map();
 const spriteName=(i,s)=>s?'skin-'+i+'-'+s:'view-3-'+(i*3);
 function asset(name){
   if(!cache.has(name)){
-    const im=new Image();im.src=duri+name+'.png';cache.set(name,im);
+    const im=new Image();im.src=duri+name+(name.startsWith('side-')?'.webp':'.png');cache.set(name,im);
   }
   return cache.get(name);
 }
@@ -837,7 +837,7 @@ const CSP={ok:{}};
 for(let i=0;i<2;i++){
   asset('face-'+i+'-0').onload=()=>CSP.ok[CHARS[i].kind+'emotes']=1;
 }
-function paintJelly(c,key,x,y,size,tone,flip=false,angle=0){
+function jellyImage(key,tone){
   let im=asset(key);
   if(!im.complete||!im.naturalWidth)return false;
   if(toneId(tone)){
@@ -851,6 +851,11 @@ function paintJelly(c,key,x,y,size,tone,flip=false,angle=0){
     }
     im=tinted.get(id);
   }
+  return im;
+}
+function paintJelly(c,key,x,y,size,tone,flip=false,angle=0){
+  const im=jellyImage(key,tone);
+  if(!im)return false;
   const scale=size/Math.max(im.width,im.height), w=scale*im.width,h=scale*im.height;
   c.save();c.imageSmoothingQuality='high';c.translate(x,y);c.rotate(angle);if(flip)c.scale(-1,1);
   c.drawImage(im,-w/2,-h,w,h);c.restore();return true;
@@ -859,12 +864,61 @@ function drawEmote(c,x,y,size,i,expr,tone){
   const index=({laugh:1,happy:1,wink:10,angry:5,cry:4,worry:4,surprise:8,dizzy:8})[expr]||0;
   return paintJelly(c,'face-'+i+'-'+index,x,y+size*.42,size*.86,tone)||paintJelly(c,'face-'+i+'-0',x,y+size*.42,size*.86,tone);
 }
+const sideName=(i,skin)=>skin?'side-'+i+'-'+skin:'view-3-'+(i*3+1);
+function preloadPlayers(){
+  G.players.forEach(({ch},k)=>{
+    const skin=matchSkins[k];
+    asset(sideName(ch,skin));
+    asset(spriteName(ch,skin));
+    if(!skin)asset('view-3-'+(ch*3+2));
+  });
+}
+// Distances in source pixels from the bottom to the centre of each hem.
+// The feet swing behind the hem. The head and torso stay on one rigid layer.
+const hemHeight=[[36,40,41,40,40,40,40],[40,38,39,38,38,38,38]];
+function walkSide(c,im,i,skin,x,y,size,left,phase,tone){
+  const w=im.width,h=im.height,hem=hemHeight[i][skin],scale=size/h;
+  const stride=Math.cos(phase),lift=Math.sin(phase);
+  const ground=skin?5:22, rise=6*lift*lift;
+  c.save();c.translate(x,y);c.scale(left?-scale:scale,scale);
+  c.imageSmoothingQuality='high';
+  for(const leg of [-1,1]){
+    const up=Math.max(0,leg*lift),rx=skin?43:40,ry=skin?26:22;
+    c.save();c.translate(leg*stride*(skin?59:65),-ground-ry-up*18);
+    c.rotate(-.24*leg*stride);
+    const g=c.createLinearGradient(0,-ry,0,ry);
+    g.addColorStop(0,i?'#ff959a':'#75aff7');
+    g.addColorStop(1,i?'#ffe1dc':'#d6eeff');
+    c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);
+    c.fillStyle=g;c.fill();c.lineWidth=3;c.strokeStyle=i?'#e77b80':'#6296d9';c.stroke();
+    if(toneId(tone)){c.fillStyle=TONES[tone].hex+'65';c.fill();}
+    if(leg<0){c.fillStyle='#66447724';c.fill();}
+    ell(c,12,4,9,4,'#ffffffb0');c.restore();
+  }
+  c.translate(0,-rise);c.rotate(.026*stride);
+  c.beginPath();c.moveTo(-w/2,-h);c.lineTo(w/2,-h);
+  if(skin){
+    // Keep skirt edges and hanging accessories outside the foot area.
+    c.lineTo(w/2,0);c.lineTo(95,0);c.lineTo(95,-hem-7);
+    c.quadraticCurveTo(0,-hem+7,-95,-hem-7);c.lineTo(-95,0);c.lineTo(-w/2,0);
+  }else{
+    c.lineTo(w/2,-hem-57);c.bezierCurveTo(108,-hem+10,-108,-hem+10,-w/2,-hem-57);
+  }
+  c.closePath();c.clip();c.drawImage(im,-w/2,-h);c.restore();
+}
 function drawChar(c,x,y,s,i,dir,walk,moving,t,opt={}){
-  const phase=moving&&!REDUCED?(walk||0)*Math.PI*2:0,skin=skinId(opt.skin??sel.skin);
-  const key=skin?spriteName(i,skin):moving&&(dir===1||dir===3)?'motion-'+i+'-'+(4+Math.floor((walk||0)*4)%4):'view-3-'+(3*i+(dir===0?2:dir===2?0:1));
+  const active=moving&&!REDUCED,phase=active?(walk||0)*Math.PI*2:0,skin=skinId(opt.skin??sel.skin);
+  const side=dir===1||dir===3,front=spriteName(i,skin);
+  const key=side?sideName(i,skin):!skin&&dir===0?'view-3-'+(3*i+2):front;
   if(opt.shadow!==false)ell(c,x,y,s*.36,s*.09,'#30213c44');
+  if(side&&active){
+    const im=jellyImage(key,opt.tone);
+    if(im)return walkSide(c,im,i,skin,x,y,s*1.12,dir===3,phase,opt.tone);
+  }
   const yy=y-Math.abs(Math.sin(phase))*s*.08;
-  if(!paintJelly(c,key,x,yy,s*1.12,opt.tone,dir===3,Math.sin(phase)*.1)&&!drawEmote(c,x,yy-s*.47,s,i,'normal',opt.tone))circ(c,x,y-s*.4,s*.36,i?'#ffadba':'#90dbff');
+  if(paintJelly(c,key,x,yy,s*1.12,opt.tone,dir===3,Math.sin(phase)*.1))return;
+  if(key!==front&&paintJelly(c,front,x,y,s*1.12,opt.tone))return;
+  if(!drawEmote(c,x,yy-s*.47,s,i,'normal',opt.tone))circ(c,x,y-s*.4,s*.36,i?'#ffadba':'#90dbff');
 }
 function drawCritter(c,x,y,s,o){drawChar(c,x,y,s,Number(o.kind==='riri'),o.dir??2,0,false,0);}
 function drawCritterFace(c,x,y,s,o){drawEmote(c,x,y,s,Number(o.kind==='riri'),o.expr,0);}
@@ -1467,6 +1521,7 @@ function hudOn(on){ ['hudL','hudR'].forEach(id=>$(id).classList.toggle('on',on))
 
 /* ============================== 게임 흐름 ============================== */
 function enterGame(m){releaseControls();
+  if(m!=='guest')preloadPlayers();
   if(m!=='guest') lastEv=evSeq;
   mode=m; resultShown=false; paused=false; lastCd=99; parts=[]; floats=[]; shake=0;
   ['result','pause','onlinePop','practicePop'].forEach(id=>ov(id,false)); show('__none');
@@ -1551,6 +1606,7 @@ function applySnap(s){
     if(mode!=='guest') enterGame('guest'); else { resultShown=false; ov('result',false); lastCd=99; BGM.start(G.mapId); }
   }
   if(Array.isArray(s.skins))matchSkins=[skinId(s.skins[0]),skinId(s.skins[1])];
+  if(fresh)preloadPlayers();
   if(s.tones){matchTones[0]=toneId(s.tones[0]);matchTones[1]=toneId(s.tones[1]);}
   if(Array.isArray(s.nm)) names=[String(s.nm[0]||'').slice(0,8),String(s.nm[1]||'').slice(0,8)];
   if(Array.isArray(s.mw)){ match.w=[s.mw[0]|0,s.mw[1]|0]; match.rd=s.rd|0||1; match.over=!!s.mo; }
