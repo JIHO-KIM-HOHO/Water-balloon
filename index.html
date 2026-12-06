@@ -863,30 +863,24 @@ function drawEmote(c,x,y,size,i,expr,tone){
 // 0 up/back, 1 right, 2 down/front, 3 left; no physics changes.
 function gamePose(i,dir,walk,moving,reduced,skin,running){
   dir=[0,1,2,3].includes(dir)?dir:2;
-  const side=dir===1||dir===3, active=!!moving&&!reduced;
-  const cycle=active&&Number.isFinite(walk)?((walk%1)+1)%1:0;
-  const frame=Math.floor(cycle*4);
+  const side=dir===1||dir===3,active=!!moving&&!reduced;
+  const phase=active&&Number.isFinite(walk)?walk*(running?1.2:1):0;
+  const cycle=((phase%1)+1)%1,frame=Math.floor(cycle*4);
   const view='view-3-'+(i*3+(side?1:dir===0?2:0));
-  return {key:skin?'skin-'+i+'-'+skin:active&&side?'motion-'+i+'-'+((running?4:0)+frame):view,
+  return {key:skin?'skin-'+i+'-'+skin:active&&side?'motion-'+i+'-'+frame:view,
     view,side,flip:dir===3,projection:skin?(side?'side':dir===0?'back':'front'):'front',
-    active,cycle,split:active&&(!side||!!skin),frame};
+    active,cycle,split:false,frame};
 }
 function paintGamePose(c,im,x,y,s,p,skin){
   const scale=s/Math.max(im.width,im.height),w=im.width*scale,h=im.height*scale;
   const wave=p.active?Math.sin(p.cycle*Math.PI*2):0;
-  c.save();c.imageSmoothingQuality='high';c.translate(x,y-Math.abs(wave)*s*.045);
+  const bob=p.active?(p.side&&!skin?.018:.045)*s*Math.abs(wave):0;
+  const tilt=p.active&&(skin||!p.side)?wave*.045:0;
+  c.save();c.imageSmoothingQuality='high';c.translate(x,y-bob);
   if(p.flip)c.scale(-1,1);
-  if(p.split){
-    c.rotate(wave*.045);
-    const cut=Math.floor(im.height*(skin ? .89 : .85)),half=Math.floor(im.width/2);
-    const footH=im.height-cut,dh=footH*scale,top=-h+cut*scale,lift=s*.07;
-    for(let n=0;n<2;n++){
-      const sx=n?half:0,sw=n?im.width-half:half;
-      c.drawImage(im,sx,cut,sw,footH,-w/2+sx*scale,top-Math.max(0,n?-wave:wave)*lift,sw*scale,dh);
-    }
-    c.drawImage(im,0,0,im.width,cut,-w/2,-h,w,cut*scale);
-  }else c.drawImage(im,-w/2,-h,w,h);
-  c.restore();
+  if(tilt)c.rotate(tilt);
+  // Always draw the entire source in one call; never crop or split the body.
+  c.drawImage(im,-w/2,-h,w,h);c.restore();
 }
 const gameProjected=new Map();
 // Front-only wardrobe art: bounded, cached 2D projections, not new hand-drawn views.
@@ -901,13 +895,23 @@ function projectedSkin(im,key,i,skin,projection){
   const cv=document.createElement('canvas'), w=cv.width=im.width,h=cv.height=im.height;
   const ctx=cv.getContext('2d',{willReadFrequently:projection==='back'});
   if(projection==='side'){
-    const stops=[[0,0],[.18,.34],[.33,.66],[.50,.92],[.63,.98],[1,1]];
-    const map=x=>{for(let n=1;n<stops.length;n++)if(x<=stops[n][0]){
-      const a=stops[n-1],b=stops[n];return a[1]+(x-a[0])/(b[0]-a[0])*(b[1]-a[1]);
-    }return 1;};
-    for(let x=0;x<w;x+=2){
-      const end=Math.min(w,x+2),l=map(x/w)*w,r=map(end/w)*w;
-      ctx.drawImage(im,x,0,end-x,h,l,0,Math.max(.25,r-l+.35),h);
+    // Preserve the full original silhouette. Shift only the interior face
+    // toward the travel direction using a smooth local warp, no narrow strips.
+    ctx.drawImage(im,0,0);
+    const bounds=faceBounds[i]?.[skin-1];
+    if(bounds){
+      const [l,r,t,b]=bounds,data=ctx.getImageData(0,0,w,h),out=data.data,src=new Uint8ClampedArray(out);
+      const x0=Math.floor(l*w),x1=Math.ceil(r*w),y0=Math.floor(t*h),y1=Math.ceil(b*h);
+      const span=x1-x0,idx=(x,y)=>(y*w+x)*4;
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const p=idx(x,y);if(src[p+3]<245)continue;
+        const u=(x-x0)/span,v=(y-y0)/(y1-y0);
+        const shift=span*.19*Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+        const sx=x-shift,lo=Math.floor(sx),hi=Math.min(w-1,lo+1),f=sx-lo;
+        const q=idx(lo,y),q2=idx(hi,y);if(src[q+3]<245||src[q2+3]<245)continue;
+        for(let k=0;k<3;k++)out[p+k]=src[q+k]*(1-f)+src[q2+k]*f;
+      }
+      ctx.putImageData(data,0,0);
     }
   }else{
     ctx.drawImage(im,0,0);
@@ -961,7 +965,7 @@ function drawChar(c,x,y,s,i,dir,walk,moving,t,opt={}){
 }
 for(let i=0;i<2;i++){
   for(let j=0;j<3;j++)asset('view-3-'+(i*3+j));
-  for(let j=0;j<8;j++)asset('motion-'+i+'-'+j);
+  for(let j=0;j<4;j++)asset('motion-'+i+'-'+j);
 }
 // DURI_GAME_MOTION_END
 function drawCritter(c,x,y,s,o){drawChar(c,x,y,s,Number(o.kind==='riri'),o.dir??2,0,false,0);}
