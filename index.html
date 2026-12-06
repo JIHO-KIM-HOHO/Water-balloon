@@ -263,7 +263,7 @@ html,body{background:#121c40}
 @media (max-height:520px){
   .chc img{height:min(19vh,110px)}.chc span{display:none}.chc{width:min(26vh,140px)}
   .cprev canvas{height:min(13vh,64px);width:min(40vh,200px)}
-  #customPop .panel,#startPop .panel{padding-top:22px}
+  #customPop .panel{padding-top:22px}
 }
 .xtop.fb::after{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:#4a2410}
 #bSfx.fb::after{content:"🔊"}#bBgm.fb::after{content:"🎵"}#bFull.fb::after{content:"⛶"}#xBadge.fb::after{content:"🐶 ♥ 🐰";font-size:64px}
@@ -307,6 +307,8 @@ html,body{background:#121c40}
 .mcard b{margin-top:5px;color:#57352b}
 .mcard span{color:#684b42}
 .miniArt{height:min(22vh,130px);background-color:#c9e3d5;background-image:url(assets/xmas/dog.webp),url(assets/maps/village_bg.webp);background-position:center 20%,center;background-size:auto 138%,cover;background-repeat:no-repeat}
+.mcard[data-id=balloon] .miniArt{background-image:url(assets/maps/beach_bg.webp);background-size:cover}
+.mcard.off{opacity:.45}
 .mcard[data-id=alkkagi] .miniArt{background-image:url(assets/xmas/rabbit.webp),url(assets/maps/beach_bg.webp)}
 #mini{background-image:linear-gradient(#123c47bb,#173c46ec),url(assets/maps/village_bg.webp)}
 #mini[data-game=alkkagi]{background-image:linear-gradient(#194c65a8,#163c55ec),url(assets/maps/beach_bg.webp)}
@@ -490,10 +492,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
     <div class="xchar" id="xDog" data-k="dog" role="img" aria-label="산타 강아지"><div class="xin"><svg class="ear-repair" viewBox="0 0 888 1082" aria-hidden="true"><defs><linearGradient id="earFill" x1="0%" y1="0%" x2="85%" y2="100%"><stop stop-color="#f9d38b"/><stop offset=".6" stop-color="#eda74d"/><stop offset="1" stop-color="#c57d39"/></linearGradient></defs><path d="M113 439C98 464 91 493 108 520C124 548 151 562 178 572C198 580 219 581 244 567L259 542L238 510L196 460Z" fill="url(#earFill)" stroke="#a66b36" stroke-width="5" stroke-linejoin="round"/></svg><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
     <div class="xchar" id="xRab" data-k="rabbit" role="img" aria-label="산타 토끼"><div class="xin"><img class="xb" alt="" draggable="false"><img class="xk h" alt="" draggable="false"><img class="xk c" alt="" draggable="false"></div></div>
     <div id="xHearts"></div>
-    <button class="xbtn" id="bLobby" data-a="btn_lobby" aria-label="미니게임"><img alt="" draggable="false"><svg><text>미니게임</text></svg></button>
     <button class="xbtn" id="bGame" data-a="btn_start" aria-label="게임시작"><img alt="" draggable="false"><svg><text>게임시작</text></svg></button>
-    <button class="xbtn" id="bCustom" data-a="btn_custom" aria-label="꾸미기"><img alt="" draggable="false"><svg><text>꾸미기</text></svg></button>
-    <button class="xbtn" id="bSet1" data-a="btn_set" aria-label="설정"><img alt="" draggable="false"><svg><text>설정</text></svg></button>
+    <button class="xbtn" id="bCustom" data-a="btn_custom_wide" aria-label="꾸미기"><img alt="" draggable="false"><svg><text>꾸미기</text></svg></button>
+    <button class="xbtn" id="bSet1" data-a="btn_set_wide" aria-label="설정"><img alt="" draggable="false"><svg><text>설정</text></svg></button>
     <button class="xtop" id="xBadge" data-a="badge" aria-label="내 캐릭터 꾸미기"><img alt="" draggable="false"></button>
     <button class="xtop xctl" id="bSfx" data-a="ctl_sfx" aria-label="효과음 켜기/끄기"><img alt="" draggable="false"><i class="slash"></i></button>
     <button class="xtop xctl" id="bBgm" data-a="ctl_bgm" aria-label="배경음악 켜기/끄기"><img alt="" draggable="false"><i class="slash"></i></button>
@@ -505,10 +506,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <div class="ov" id="miniPop">
   <div class="panel center" style="gap:12px">
     <button class="x" data-close="miniPop" aria-label="닫기">✕</button>
-    <div class="ptitle">눈꽃 오락실</div>
+    <div class="ptitle">게임 고르기</div>
     <div class="miniModes" aria-label="플레이 방식"><button id="mSolo" aria-pressed="false">혼자 하기</button><button id="mRemote" aria-pressed="true">방 코드 대전</button><button id="mDuo" aria-pressed="false">한 기기로 둘이</button></div>
     <div class="mcards" id="miniCards"></div>
     <div class="hint" id="mModeHint" aria-live="polite">게임을 골라 초대방을 열어요</div>
+    <div class="hint" id="onlineNote"></div>
   </div>
 </div>
 <div class="ov" id="mrPop"><div class="panel center invite"><button class="x" data-close="mrPop" aria-label="닫기">✕</button>
@@ -523,18 +525,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div id="mRes"><div class="panel center"><canvas id="mResF" width="240" height="240"></canvas><div id="mResT"></div><div class="row"><button class="btn" id="mRe2">다시하기</button><button class="btn gray" id="mBack2">로비로</button></div></div></div>
 </div>
 
-<!-- 게임시작 -->
-<div class="ov" id="startPop">
-  <div class="panel center" style="gap:12px;min-width:min(86vw,460px)">
-    <button class="x" data-close="startPop" aria-label="닫기">✕</button>
-    <div class="ptitle">게임 시작</div>
-    <div class="choice">
-      <button class="btn red" id="bOnline">💕 둘이서 대전<small>방 만들기 · 코드로 참가</small></button>
-      <button class="btn green" id="bPractice">🎄 혼자 연습<small>연습봇과 한 판</small></button>
-    </div>
-    <div class="hint" id="onlineNote"></div>
-  </div>
-</div>
 <!-- 꾸미기 -->
 <div class="ov" id="customPop">
   <div class="panel center" style="gap:10px">
@@ -1757,9 +1747,9 @@ function buildMaps(el,cur,onPick){
 }
 function updOnlineNote(){
   const n=$('onlineNote');
-  if(!NET.ready){ n.textContent='온라인 연결 확인 중…'; $('bOnline').disabled=true; return; }
-  if(netAvailable()){ n.textContent=''; $('bOnline').disabled=false; }
-  else { n.textContent='온라인 연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. 연습 모드는 바로 돼요!'; $('bOnline').disabled=true; }
+  if(!NET.ready){ n.textContent='온라인 연결 확인 중…'; return; }
+  if(netAvailable()){ n.textContent=''; }
+  else { n.textContent='온라인 연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. 혼자 하기는 바로 돼요!'; }
 }
 function updLobby(){
   syncTop();
@@ -2246,7 +2236,7 @@ function frame(now){
 }
 
 /* ============================== 크리스마스 로비 (레이어) ============================== */
-const XA_BASE='assets/xmas/', XA_META={"size":[1672,941],"dog":[238,329,422,514],"rabbit":[575,308,298,535],"dog_blink":[414,435,205,137],"rabbit_blink":[619,467,231,106],"btn_lobby":[898,248,544,172],"btn_lobby_text":[1150,288,190,94],"btn_start":[858,420,618,186],"btn_start_text":[1090,462,302,98],"btn_custom":[858,604,308,148],"btn_custom_text":[1000,648,132,64],"btn_set":[1172,604,290,148],"btn_set_text":[1312,645,103,69],"board":[784,60,739,790],"ctl_sfx":[1303,18,100,102],"ctl_bgm":[1428,18,98,101],"ctl_full":[1552,18,98,101],"badge":[48,23,413,135],"plate":[0,0,1672,941],"bulbs":[[958,170],[986,174],[1016,194],[1268,196],[1338,210],[990,218],[1290,218],[950,231],[1330,234],[900,230],[1439,256]]};
+const XA_BASE='assets/xmas/', XA_META={"size":[1672,941],"dog":[238,329,422,514],"rabbit":[575,308,298,535],"dog_blink":[414,435,205,137],"rabbit_blink":[619,467,231,106],"btn_lobby":[898,248,544,172],"btn_custom_wide":[898,248,544,172],"btn_custom_wide_text":[1100,290,280,88],"btn_lobby_text":[1150,288,190,94],"btn_start":[858,420,618,186],"btn_start_text":[1090,462,302,98],"btn_custom":[858,604,308,148],"btn_custom_text":[1000,648,132,64],"btn_set":[1172,604,290,148],"btn_set_text":[1312,645,103,69],"btn_set_wide":[858,604,604,148],"btn_set_wide_text":[1110,643,240,72],"board":[784,60,739,790],"ctl_sfx":[1303,18,100,102],"ctl_bgm":[1428,18,98,101],"ctl_full":[1552,18,98,101],"badge":[48,23,413,135],"plate":[0,0,1672,941],"bulbs":[[958,170],[986,174],[1016,194],[1268,196],[1338,210],[990,218],[1290,218],[950,231],[1330,234],[900,230],[1439,256]]};
 const XA={img:{},ready:false,load:null,fail:{}};
 function xImg(el,name,onFail){ el.src=XA_BASE+name+'.webp'; el.onerror=()=>{ XA.fail[name]=1; el.style.visibility='hidden'; if(onFail) onFail(); }; }
 function xPlace(el,box){ el.style.left=box[0]+'px'; el.style.top=box[1]+'px'; el.style.width=box[2]+'px'; el.style.height=box[3]+'px'; }
@@ -2845,6 +2835,14 @@ addEventListener('pagehide',()=>miniRoom.close());
 const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
   solo:false, botAt:0,
   open(){ const el=$('miniCards'); el.innerHTML='';
+    { const d=document.createElement('button'); d.className='mcard'; d.dataset.id='balloon'; d.id='cardBalloon';
+      const cv=document.createElement('div'); cv.className='miniArt';
+      const b=document.createElement('b'); b.textContent='물풍선'; const sp=document.createElement('span'); sp.textContent='물풍선을 놓아 상대를 가둬요';
+      d.append(cv,b,sp); d.onclick=()=>{ AU.play('click');
+        if($('mDuo').getAttribute('aria-pressed')==='true'){ toast('물풍선은 혼자 하기나 방 코드 대전으로 할 수 있어요',1800); return; }
+        if($('mSolo').getAttribute('aria-pressed')==='true') openBalloonPractice(); else openBalloonOnline(); };
+      d.classList.toggle('off',$('mDuo').getAttribute('aria-pressed')==='true');
+      el.appendChild(d); }
     for(const id in MINIS){ const M=MINIS[id], d=document.createElement('button'); d.className='mcard'; d.dataset.id=id;
       const cv=document.createElement('div'); cv.className='miniArt';
       const b=document.createElement('b'); b.textContent=M.name; const sp=document.createElement('span'); sp.textContent=M.desc;
@@ -2904,13 +2902,14 @@ const MINI={players:MINI_PLAYERS,id:null,g:null,turn:0,res:null,B:300,cv:null,
   for(const btn of [$('mSolo'),$('mDuo'),$('mRemote')]) btn.onclick=()=>{
     for(const el of [$('mSolo'),$('mDuo'),$('mRemote')]) el.setAttribute('aria-pressed',String(btn===el));
     $('mModeHint').textContent=btn.id==='mSolo'?'AI와 대결해요':btn.id==='mRemote'?'게임을 골라 초대방을 열어요':'한 기기에서 번갈아 대결해요';
+    $('cardBalloon')?.classList.toggle('off',btn.id==='mDuo');
   };
   $('mRe').onclick=$('mRe2').onclick=()=>{ AU.play('click'); miniRoom.again(); };
   $('mBack').onclick=$('mBack2').onclick=()=>{ AU.play('click'); MINI.exit(); };
 }
 
 /* ============================== 화면 연결 ============================== */
-const POPS=['settings','onlinePop','practicePop','customPop','startPop','miniPop','mrPop'];
+const POPS=['settings','onlinePop','practicePop','customPop','miniPop','mrPop'];
 function closeTopPop(){ for(const id of POPS) if(isOn(id)){ ov(id,false); return true; } if(isOn('mini')){ MINI.exit(); return true; } if(isOn('room')){ $('bLeaveRoom').click(); return true; } return false; }
 addEventListener('popstate',()=>{ if(mode==='menu'&&closeTopPop()&&POPS.some(isOn)) history.pushState({ov:1},''); });
 function togglePause(){ if(mode==='menu') return; releaseControls(); if(isOn('settings')){ ov('settings',false); return; } if(resultShown) return; const on=!isOn('pause'); ov('pause',on); paused=(mode==='practice')&&on; }
@@ -2922,15 +2921,14 @@ $('bQuit').onclick=async()=>{ AU.play('click'); ov('pause',false); paused=false;
   else { await netLeave(); leaveGame('lobby'); } };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ AU.play('click'); ov(b.dataset.close,false); });
 
-$('bLobby').onclick=()=>{ AU.init(); AU.play('click'); MINI.open(); };
-$('bGame').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); updOnlineNote(); ov('startPop',true); };
+$('bGame').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); updOnlineNote(); MINI.open(); };
 $('xBadge').onclick=()=>{ AU.init(); AU.play('join'); const b=$('xBadge'); b.classList.remove('wig'); void b.offsetWidth; b.classList.add('wig'); xHeart(275,120,1); setTimeout(()=>xHeart(330,110,0),150); };
 $('bCustom').onclick=()=>{ AU.init(); AU.play('click'); $('wardNick').value=nickName; buildChCards(); buildSwatches(); updLobby(); ov('customPop',true); };
 $('bSfx').onclick=()=>{ AU.init(); settings.sfxOn=!settings.sfxOn; store.set('sfxOn',settings.sfxOn); AU.applyVol(); syncTop(); if(settings.sfxOn) AU.play('click'); toast(settings.sfxOn?'효과음 켬':'효과음 끔',1200); };
 $('bBgm').onclick=()=>{ AU.init(); settings.bgmOn=!settings.bgmOn; store.set('bgmOn',settings.bgmOn); AU.applyVol(); syncTop(); AU.play('click'); toast(settings.bgmOn?'배경음악 켬':'배경음악 끔',1200); };
-$('bPractice').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); ov('startPop',false); buildMaps($('mapsP'),sel.mapP,m=>{sel.mapP=m;store.set('mapP2',m);}); ov('practicePop',true); };
+function openBalloonPractice(){ FS.enter(); AU.init(); ov('miniPop',false); buildMaps($('mapsP'),sel.mapP,m=>{sel.mapP=m;store.set('mapP2',m);}); ov('practicePop',true); }
 $('bPStart').onclick=()=>{ AU.play('click'); ov('practicePop',false); startPractice(); };
-$('bOnline').onclick=()=>{ FS.enter(); AU.init(); AU.play('click'); ov('startPop',false); ov('onlinePop',true); };
+function openBalloonOnline(){ FS.enter(); AU.init(); if(!netAvailable()){ updOnlineNote(); toast($('onlineNote').textContent||'온라인 연결 확인 중…',2200); return; } ov('miniPop',false); ov('onlinePop',true); }
 $('bCreate').onclick=async()=>{ AU.play('click'); if(!netAvailable()) return; if(battleBusy)return; const attempt=++battleAttempt;battleLock(true);
   let made=false; try{for(let k=0;k<4&&!made;k++){try{battleCheck(attempt);const code=String(1000+Math.floor(Math.random()*4000));await netJoin(code,'host',attempt);made=true;}catch(e){await netLeave();if(e.cancelled||attempt!==battleAttempt)break;}}}finally{battleLock(false);}
   if(attempt!==battleAttempt)return;if(made){ov('onlinePop',false);openRoom();}else toast('방을 만들지 못했어요. 인터넷 연결을 확인하고 다시 해주세요'); };
@@ -3009,7 +3007,7 @@ $('sVib').onclick=()=>{ settings.vib=!settings.vib; store.set('vib',settings.vib
   setP(55,'맵 그림 불러오는 중…'); await Promise.race([itLoad,new Promise(r=>setTimeout(r,4000))]);
   setP(65,'온라인 연결 확인 중…'); initNet();
   await Promise.race([new Promise(r=>{ const iv=setInterval(()=>{ if(NET.ready){ clearInterval(iv); r(); } },100); }),new Promise(r=>setTimeout(r,2500))]);
-  setP(100,'출항 준비 완료!'); await new Promise(r=>setTimeout(r,400));
+  setP(100,'준비 완료!'); await new Promise(r=>setTimeout(r,400));
   if(!NET.ready) updOnlineNote();
   updLobby(); layout(); tutText(); show('lobby'); BGM.want='title';
   const unlock=()=>{ AU.init(); BGM.start(BGM.want||'title'); ['pointerdown','touchend','keydown'].forEach(ev=>removeEventListener(ev,unlock)); };
