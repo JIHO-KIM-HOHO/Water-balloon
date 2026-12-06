@@ -859,13 +859,111 @@ function drawEmote(c,x,y,size,i,expr,tone){
   const index=({laugh:1,happy:1,wink:10,angry:5,cry:4,worry:4,surprise:8,dizzy:8})[expr]||0;
   return paintJelly(c,'face-'+i+'-'+index,x,y+size*.42,size*.86,tone)||paintJelly(c,'face-'+i+'-0',x,y+size*.42,size*.86,tone);
 }
-function drawChar(c,x,y,s,i,dir,walk,moving,t,opt={}){
-  const phase=moving&&!REDUCED?(walk||0)*Math.PI*2:0,skin=skinId(opt.skin??sel.skin);
-  const key=skin?spriteName(i,skin):moving&&(dir===1||dir===3)?'motion-'+i+'-'+(4+Math.floor((walk||0)*4)%4):'view-3-'+(3*i+(dir===0?2:dir===2?0:1));
-  if(opt.shadow!==false)ell(c,x,y,s*.36,s*.09,'#30213c44');
-  const yy=y-Math.abs(Math.sin(phase))*s*.08;
-  if(!paintJelly(c,key,x,yy,s*1.12,opt.tone,dir===3,Math.sin(phase)*.1)&&!drawEmote(c,x,yy-s*.47,s,i,'normal',opt.tone))circ(c,x,y-s*.4,s*.36,i?'#ffadba':'#90dbff');
+// DURI_GAME_MOTION_START
+// 0 up/back, 1 right, 2 down/front, 3 left; no physics changes.
+function gamePose(i,dir,walk,moving,reduced,skin,running){
+  dir=[0,1,2,3].includes(dir)?dir:2;
+  const side=dir===1||dir===3, active=!!moving&&!reduced;
+  const cycle=active&&Number.isFinite(walk)?((walk%1)+1)%1:0;
+  const frame=Math.floor(cycle*4);
+  const view='view-3-'+(i*3+(side?1:dir===0?2:0));
+  return {key:skin?'skin-'+i+'-'+skin:active&&side?'motion-'+i+'-'+((running?4:0)+frame):view,
+    view,side,flip:dir===3,projection:skin?(side?'side':dir===0?'back':'front'):'front',
+    active,cycle,split:active&&(!side||!!skin),frame};
 }
+function paintGamePose(c,im,x,y,s,p,skin){
+  const scale=s/Math.max(im.width,im.height),w=im.width*scale,h=im.height*scale;
+  const wave=p.active?Math.sin(p.cycle*Math.PI*2):0;
+  c.save();c.imageSmoothingQuality='high';c.translate(x,y-Math.abs(wave)*s*.045);
+  if(p.flip)c.scale(-1,1);
+  if(p.split){
+    c.rotate(wave*.045);
+    const cut=Math.floor(im.height*(skin ? .89 : .85)),half=Math.floor(im.width/2);
+    const footH=im.height-cut,dh=footH*scale,top=-h+cut*scale,lift=s*.07;
+    for(let n=0;n<2;n++){
+      const sx=n?half:0,sw=n?im.width-half:half;
+      c.drawImage(im,sx,cut,sw,footH,-w/2+sx*scale,top-Math.max(0,n?-wave:wave)*lift,sw*scale,dh);
+    }
+    c.drawImage(im,0,0,im.width,cut,-w/2,-h,w,cut*scale);
+  }else c.drawImage(im,-w/2,-h,w,h);
+  c.restore();
+}
+const gameProjected=new Map();
+// Front-only wardrobe art: bounded, cached 2D projections, not new hand-drawn views.
+const faceBounds=[
+  [[.17,.84,.46,.62],[.14,.86,.42,.63],[.19,.84,.47,.64],[.18,.82,.41,.57],[.23,.77,.43,.58],[.20,.80,.43,.60]],
+  [[.18,.82,.46,.61],[.21,.81,.46,.61],[.18,.82,.46,.61],[.18,.82,.42,.58],[.21,.79,.45,.59],[.19,.81,.43,.60]]
+];
+function projectedSkin(im,key,i,skin,projection){
+  if(projection==='front')return im;
+  const id=key+':'+projection;
+  if(gameProjected.has(id))return gameProjected.get(id);
+  const cv=document.createElement('canvas'), w=cv.width=im.width,h=cv.height=im.height;
+  const ctx=cv.getContext('2d',{willReadFrequently:projection==='back'});
+  if(projection==='side'){
+    const stops=[[0,0],[.18,.34],[.33,.66],[.50,.92],[.63,.98],[1,1]];
+    const map=x=>{for(let n=1;n<stops.length;n++)if(x<=stops[n][0]){
+      const a=stops[n-1],b=stops[n];return a[1]+(x-a[0])/(b[0]-a[0])*(b[1]-a[1]);
+    }return 1;};
+    for(let x=0;x<w;x+=2){
+      const end=Math.min(w,x+2),l=map(x/w)*w,r=map(end/w)*w;
+      ctx.drawImage(im,x,0,end-x,h,l,0,Math.max(.25,r-l+.35),h);
+    }
+  }else{
+    ctx.drawImage(im,0,0);
+    const bounds=faceBounds[i]?.[skin-1];
+    if(bounds){
+      const [l,r,t,b]=bounds,data=ctx.getImageData(0,0,w,h),a=data.data,src=new Uint8ClampedArray(a);
+      const x0=Math.round(l*w),x1=Math.round(r*w),y0=Math.round(t*h),y1=Math.round(b*h);
+      const idx=(x,y)=>(y*w+x)*4,feather=Math.max(2,Math.round(w*.025));
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+        const p=idx(x,y);if(!src[p+3])continue;
+        const left=idx(Math.max(0,x0-2),y),right=idx(Math.min(w-1,x1+2),y);
+        const top=idx(x,Math.max(0,y0-2)),bottom=idx(x,Math.min(h-1,y1+2));
+        const u=(x-x0)/Math.max(1,x1-x0),v=(y-y0)/Math.max(1,y1-y0);
+        const blend=Math.min(1,(x-x0)/feather,(x1-x)/feather,(y-y0)/feather,(y1-y)/feather);
+        for(let k=0;k<3;k++){
+          const lr=src[left+3]&&src[right+3]?src[left+k]*(1-u)+src[right+k]*u:src[top+k];
+          const tb=src[top+3]&&src[bottom+3]?src[top+k]*(1-v)+src[bottom+k]*v:lr;
+          a[p+k]=src[p+k]*(1-blend)+(.65*lr+.35*tb)*blend;
+        }
+      }
+      ctx.putImageData(data,0,0);
+    }
+  }
+  if(gameProjected.size>=24)gameProjected.delete(gameProjected.keys().next().value);
+  gameProjected.set(id,cv);return cv;
+}
+function gamePoseImage(p,i,skin,tone){
+  let im=asset(p.key),fallback=false;
+  if(!im.complete||!im.naturalWidth){
+    im=asset(p.view);if(!im.complete||!im.naturalWidth)return null;
+    skin=0;fallback=true;
+  }
+  if(skin)im=projectedSkin(im,p.key,i,skin,p.projection);
+  if(!toneId(tone))return im;
+  const id='game:'+p.key+':'+p.projection+':'+skin+':'+tone+(fallback?':view':'');
+  if(!tinted.has(id)){
+    const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
+    const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);
+    ctx.globalCompositeOperation='source-atop';ctx.fillStyle=TONES[tone].hex+'65';ctx.fillRect(0,0,cv.width,cv.height);
+    if(tinted.size>=48)tinted.delete(tinted.keys().next().value);
+    tinted.set(id,cv);
+  }
+  return tinted.get(id);
+}
+function drawChar(c,x,y,s,i,dir,walk,moving,t,opt={}){
+  const skin=skinId(opt.skin??sel.skin),p=gamePose(i,dir,walk,moving,REDUCED,skin,opt.running);
+  if(opt.shadow!==false)ell(c,x,y,s*.36,s*.09,'#30213c44');
+  const im=gamePoseImage(p,i,skin,opt.tone);
+  if(im)paintGamePose(c,im,x,y,s*1.12,p,skin);
+  else circ(c,x,y-s*.4,s*.36,i?'#ffadba':'#90dbff');
+}
+for(let i=0;i<2;i++){
+  for(let j=0;j<3;j++)asset('view-3-'+(i*3+j));
+  for(let j=0;j<8;j++)asset('motion-'+i+'-'+j);
+}
+// DURI_GAME_MOTION_END
 function drawCritter(c,x,y,s,o){drawChar(c,x,y,s,Number(o.kind==='riri'),o.dir??2,0,false,0);}
 function drawCritterFace(c,x,y,s,o){drawEmote(c,x,y,s,Number(o.kind==='riri'),o.expr,0);}
 function drawAction(c,x,y,s,i,idx,tone){return drawEmote(c,x,y-s*.48,s,i,'cry',tone);}
@@ -1696,7 +1794,7 @@ function drawPlayer(c,p,k,t){
     shine(c,cx-r*0.38,cy-r*0.45,r*0.22,r*0.1,0.95); circ(c,cx+r*0.45,cy+r*0.4,r*0.06,'rgba(255,255,255,.8)'); }
     const f=clamp(p.trapT/TRAP_TIME,0,1); c.fillStyle='rgba(0,0,0,.45)'; rr(c,cx-TS*0.42,cy-r-TS*0.22,TS*0.84,TS*0.12,TS*0.06); c.fill();
     c.fillStyle=f>0.4?'#5fd0ff':'#ff5a6a'; rr(c,cx-TS*0.42,cy-r-TS*0.22,TS*0.84*f,TS*0.12,TS*0.06); c.fill();
-  } else { const ex=exprFor(k,p); drawChar(c,x,y,S,p.ch,p.dir,p.walk,p.mv,t,{expr:ex,skin:matchSkins[k],tone:matchTones[k],alt:ALT(k,p),hold:PEX[k].e==='wink'&&performance.now()<PEX[k].u}); const st=Math.floor(p.walk*2); if(p.mv&&st!==p.lastStep){ p.lastStep=st; for(let n=0;n<2;n++) parts.push({x:BX+p.rx*TS+(rand()-0.5)*TS*0.3,y:BY+p.ry*TS+TS*0.36,vx:(rand()-0.5)*TS*0.8,vy:-rand()*TS*0.6,life:0.35,max:0.35,c:'rgba(255,255,255,.75)',r:TS*0.05}); } }
+  } else { const ex=exprFor(k,p); drawChar(c,x,y,S,p.ch,p.dir,p.walk,p.mv,t,{expr:ex,skin:matchSkins[k],tone:matchTones[k],running:p.spd>=2,alt:ALT(k,p),hold:PEX[k].e==='wink'&&performance.now()<PEX[k].u}); const st=Math.floor(p.walk*2); if(p.mv&&st!==p.lastStep){ p.lastStep=st; for(let n=0;n<2;n++) parts.push({x:BX+p.rx*TS+(rand()-0.5)*TS*0.3,y:BY+p.ry*TS+TS*0.36,vx:(rand()-0.5)*TS*0.8,vy:-rand()*TS*0.6,life:0.35,max:0.35,c:'rgba(255,255,255,.75)',r:TS*0.05}); } }
   c.globalAlpha=1;
   if(p.sh>0&&p.st===0){ const cy=y-TS*0.42, r=TS*0.5; c.save(); c.globalAlpha=0.5+0.2*Math.sin(t*5); c.strokeStyle='#ffd54a'; c.lineWidth=Math.max(1.5,TS*0.05); c.beginPath(); c.ellipse(x,cy,r,r*1.05,0,0,Math.PI*2); c.stroke(); c.restore();
     c.save(); c.translate(x+TS*0.36,y-TS*0.7); drawItemIcon(c,5,TS*0.34); c.restore(); }
