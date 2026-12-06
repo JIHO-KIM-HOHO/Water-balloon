@@ -34,7 +34,7 @@
 #miniPop [data-id=balloon] .miniArt{background-image:url(assets/duri/game-0.webp)}
 #miniPop [data-id=omok] .miniArt{background-image:url(assets/duri/game-1.webp)}
 #miniPop [data-id=alkkagi] .miniArt{background-image:url(assets/duri/game-2.webp)}
-#miniPop .mcard{background:var(--cream);border:2px solid #e7aa4a;width:min(44vh,25vw,260px)}
+#miniPop .mcard{background:var(--cream);border:2px solid #e7aa4a;width:min(44vh,25vw,260px,calc((100vw - 10vw - 150px)/4))}  /* 카드 4장이 좁은 화면에서도 잘리지 않게 */
 #miniPop .mcard span{display:none}
 #miniPop .mcard b{font-weight:bold}
 .panel .pin>*{flex-shrink:0}
